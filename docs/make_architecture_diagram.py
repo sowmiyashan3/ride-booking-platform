@@ -35,8 +35,7 @@ GROUPS = {  # fill, stroke, label colour
     "server": ("#FFFFFF", "#8F85DF", "#6E62C8"),
 }
 
-W, H = 2280, 1950
-DX = 80  # gap between the apps column and the server, room for arrow labels
+W, H = 1940, 1150
 out = []
 warnings = []
 
@@ -84,128 +83,67 @@ def arrow(points, label=None, at=None, dashed=False, anchor="start", head=True):
 
 # ---------------------------------------------------------------- frame
 out.append(f'<rect width="{W}" height="{H}" fill="#FDF7F1"/>')
-text(52, 88, "Distributed Real-Time Ride-Booking Platform", 50, "bold")
-text(52, 132, "Real-time ride booking in C++20: live state in memory, PostgreSQL as the source of truth", 24, "reg", SUB)
+text(52, 88, "Distributed Real-Time Ride-Booking Platform", 48, "bold")
+text(52, 130, "C++20 server: live state in memory, PostgreSQL as the source of truth", 24, "reg", SUB)
 
-# ---------------------------------------------------------------- left column: apps
-LX, LW = 52, 340
-box(LX, 465, LW, 100, "Driver apps", "web · React · C# · simulator", "gray")
-box(LX, 640, LW, 100, "Live operations map", "every driver and surge zone", "gray")
-box(LX, 845, LW, 245, "Rider apps", "web · React · C#", "gray")
-box(LX, 1160, LW, 110, "nginx · optional", "TLS 1.3 · https and wss", "pink", dashed=True)
+# ---------------------------------------------------------------- apps
+box(52, 300, 300, 110, "Driver apps", "web · React · C# · simulator", "gray")
+box(52, 555, 300, 245, "Rider apps", "web · React · C#", "gray")
 
-# key
-text(LX, 1340, "Key", 23, "semi", SUB)
-arrow([(LX, 1385), (LX + 64, 1385)])
-text(LX + 82, 1392, "data flow", 20, "reg", SUB)
-arrow([(LX + 190, 1385), (LX + 254, 1385)], dashed=True)
-text(LX + 272, 1392, "optional", 20, "reg", SUB)
+text(52, 930, "Key", 23, "semi", SUB)
+arrow([(52, 972), (116, 972)])
+text(134, 979, "data flow", 20, "reg", SUB)
+arrow([(52, 1017), (116, 1017)], dashed=True)
+text(134, 1024, "optional", 20, "reg", SUB)
 
-out.append(f'<g transform="translate({DX},0)">')
-# ---------------------------------------------------------------- the server process
-SX, SY, SW, SH = 445, 168, 1160, 1232
-group(SX, SY, SW, SH, "uberlite_server · one C++20 process, one thread per job", "server", sw=3)
+# ---------------------------------------------------------------- server
+group(430, 175, 1010, 900, "Server · one C++20 process, one thread per job", "server", sw=3)
 
-# several nodes (optional)
-group(470, 220, 1110, 180, "Several nodes · optional", "pink")
-box(495, 275, 500, 100, "Shard map", "rendezvous hashing on H3 cells", "pink", dashed=True)
-box(1040, 275, 515, 100, "Node relay", "307 redirects · driver handoff", "pink", dashed=True)
+group(455, 225, 300, 600, "Network", "peach")
+box(475, 300, 260, 110, "Driver WebSocket", "32-byte GPS pings", "peach")
+box(475, 432, 260, 100, "JWT auth", "15-min tokens, revocable", "peach")
+box(475, 555, 260, 110, "HTTP API", "quote · book · cancel", "peach")
+box(475, 690, 260, 110, "Rider WebSocket", "live trip updates", "peach")
 
-# network
-group(492, 420, 318, 700, "Network · Drogon ×4", "peach")
-box(510, 465, 282, 100, "Driver WebSocket", "32-byte GPS pings", "peach")
-box(510, 650, 282, 110, "Auth on every call", "JWT · revocation list", "peach")
-box(510, 845, 282, 100, "HTTP API", "quote · book · route", "peach")
-box(510, 990, 282, 100, "Rider WebSocket", "live trip pushes", "peach")
+group(790, 225, 625, 245, "Live location · in memory", "green")
+box(815, 300, 280, 110, "Geo shard threads", "4 threads, lock-free", "green")
+box(1125, 300, 265, 110, "Geo index", "H3 hexagon grid", "green")
 
-# live location
-group(855, 420, 725, 330, "Live location · in memory", "green")
-box(880, 465, 300, 100, "Shard queues", "lock-free, bounded", "green")
-box(1235, 465, 320, 100, "Geo shard threads ×4", "one writer per driver", "green")
-box(880, 620, 300, 100, "Geo index", "H3 hexagons, ring search", "green")
-box(1235, 620, 320, 100, "Driver registry", "CAS state · seqlock position", "green")
+group(790, 505, 625, 320, "Matching", "lav")
+box(815, 555, 280, 110, "Dispatcher", "4 threads, CAS reserve", "lav")
+box(1125, 555, 265, 110, "Smarter matching", "road ETA · batch", "lav", dashed=True)
+box(905, 695, 485, 105, "No double booking", "CAS · optimistic SQL · unique index", "pink")
 
-# matching
-group(855, 790, 725, 330, "Matching", "lav")
-box(880, 845, 310, 100, "Dispatcher", "4 threads, event-driven", "lav")
-box(1250, 845, 305, 100, "Waiting index", "oldest trip first, per zone", "lav")
-box(975, 990, 270, 100, "Road graph", "Dijkstra drive times", "lav", dashed=True)
-box(1275, 990, 280, 100, "Batch solver", "Hungarian, every 2 s", "lav", dashed=True)
-
-# background threads
-group(470, 1160, 1110, 215, "Background threads", "white")
-bx = [492, 710, 928, 1146, 1364]
-names = [("Recovery", "Postgres + Redis"), ("Surge engine", "EWMA, every 5 s"), ("Revocations", "sync from Redis"),
-         ("Redis flush", "positions, 1 s"), ("Trace archiver", "io_uring + LZ4")]
-for x, (t, s) in zip(bx, names):
-    box(x, 1215, 198, 120, t, s, "white" if t == "Recovery" else "lav")
+group(455, 860, 960, 190, "Background threads", "white")
+box(480, 910, 280, 110, "Surge pricing", "every 5 s", "lav")
+box(795, 910, 280, 110, "Redis flush", "positions, every 1 s", "lav")
+box(1110, 910, 280, 110, "Trace archiver", "io_uring + LZ4", "lav")
 
 # ---------------------------------------------------------------- right column
-RX, RW = 1655, 490
-box(RX, 275, RW, 100, "Other nodes · optional", "same server, other city areas", "pink", dashed=True)
-
-group(RX, 420, RW, 330, "No double booking · 3 layers", "pink")
-box(RX + 25, 465, RW - 50, 80, "CAS reservation", "one matcher wins", "pink")
-box(RX + 25, 560, RW - 50, 80, "Optimistic SQL", "UPDATE … WHERE state = from", "pink")
-box(RX + 25, 655, RW - 50, 80, "Partial unique index", "one active trip per driver", "pink")
-
-group(RX, 790, RW, 585, "Storage", "lav")
-box(RX + 25, 845, RW - 50, 120, "PostgreSQL + PostGIS", "trips, audit log, quotes, tokens", "yellow")
-box(RX + 25, 1000, RW - 50, 120, "Redis", "positions · revocations · pub/sub", "yellow")
-box(RX + 25, 1215, RW - 50, 120, "data/traces/", "GPS history, CRC32C blocks", "yellow")
+box(1490, 300, 400, 110, "Other servers · optional", "each owns part of the city", "pink", dashed=True)
+group(1490, 505, 400, 570, "Storage", "lav")
+box(1515, 555, 350, 110, "PostgreSQL + PostGIS", "trips, audit log, quotes", "yellow")
+box(1515, 715, 350, 110, "Redis", "positions · pub/sub", "yellow")
+box(1515, 910, 350, 110, "GPS trace files", "compressed, checksummed", "yellow")
 
 # ---------------------------------------------------------------- arrows
-# apps -> server (inside the shifted group, so the apps' right edge is at 392 - DX = 312)
-arrow([(312, 500), (510, 500)], "pings, commands", (322, 490))
-arrow([(510, 535), (312, 535)], "offers, acks", (322, 562))
-arrow([(312, 690), (350, 690), (350, 868), (510, 868)])
-text(362, 790, "snapshot", 19, "semi", LABEL)
-arrow([(312, 915), (510, 915)], "quote, book", (362, 905))
-arrow([(510, 1040), (312, 1040)], "trip updates", (322, 1030))
-arrow([(312, 1215), (445, 1215)], "TLS in front", (322, 1205), dashed=True)
+arrow([(352, 340), (475, 340)], "pings", (362, 330))
+arrow([(475, 372), (352, 372)], "offers", (362, 398))
+arrow([(352, 610), (475, 610)], "book", (362, 600))
+arrow([(475, 745), (352, 745)], "updates", (362, 735))
 
-# location pipeline
-arrow([(792, 515), (880, 515)])
-arrow([(1180, 515), (1235, 515)])
-arrow([(1395, 565), (1395, 620)])
-arrow([(1270, 565), (1270, 592), (1030, 592), (1030, 620)])
-arrow([(1060, 720), (1060, 845)], "nearest idle", (1072, 777))
-arrow([(1212, 845), (1212, 670), (1235, 670)], "CAS", (1224, 777))
+arrow([(735, 355), (815, 355)])
+arrow([(1095, 355), (1125, 355)])
+arrow([(1258, 410), (1258, 488), (1000, 488), (1000, 555)], "nearest free drivers", (1012, 535))
+arrow([(735, 610), (815, 610)], "trip", (748, 600))
+arrow([(1125, 610), (1095, 610)], dashed=True)
+arrow([(860, 665), (860, 745), (735, 745)])
+arrow([(1000, 665), (1000, 695)])
 
-# matching
-arrow([(792, 895), (880, 895)], "new trip", (800, 885))
-arrow([(1190, 895), (1250, 895)])
-arrow([(920, 945), (920, 1040), (792, 1040)])
-arrow([(1110, 990), (1110, 945)], dashed=True)
-arrow([(1415, 990), (1415, 945)], dashed=True)
-
-# to storage and other nodes
-arrow([(1580, 905), (1680, 905)], "SQL", (1600, 893))
-arrow([(1555, 325), (1655, 325)], dashed=True)
-text(1572, 313, "pub/sub", 19, "semi", LABEL)
-arrow([(1245, 1215), (1245, 1145), (1760, 1145), (1760, 1120)], "batched", (1262, 1136))
-arrow([(1562, 1275), (1680, 1275)])
-
-out.append("</g>")
-# observability
-group(52, 1440, 2173, 205, "Observability", "pink")
-box(550, 1500, 360, 110, "Lock-free histograms", "p50 to p999 per stage", "lav")
-box(990, 1500, 360, 110, "/metrics · /v1/stats", "Prometheus text, JSON", "lav")
-box(1430, 1500, 330, 110, "Prometheus · optional", "scrapes every few s", "pink", dashed=True)
-box(1840, 1500, 360, 110, "Grafana · optional", "latency, queues, trips", "pink", dashed=True)
-arrow([(730, 1400), (730, 1500)], "every stage timed", (742, 1430))
-arrow([(910, 1555), (990, 1555)])
-arrow([(1350, 1555), (1430, 1555)], dashed=True)
-arrow([(1760, 1555), (1840, 1555)], dashed=True)
-
-# testing
-group(52, 1680, 2173, 220, "Testing", "white")
-tw, tg, tx = 490, 50, 90
-tests = [("Load simulator", "thousands of drivers and riders"), ("74 unit tests", "ThreadSanitizer, AddressSanitizer"),
-         ("Crash test", "kill -9, then 7 invariant checks"), ("Browser test", "a full ride in real Chrome")]
-for i, (t, s) in enumerate(tests):
-    box(tx + i * (tw + tg) + 15, 1745, tw, 115, t, s, "gray")
-
+arrow([(1415, 610), (1515, 610)], "SQL", (1440, 600))
+arrow([(935, 910), (935, 842), (1690, 842), (1690, 825)])
+arrow([(1390, 965), (1515, 965)])
+arrow([(1690, 410), (1690, 505)], "pub/sub", (1702, 465), dashed=True)
 svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
        f'font-family="Inter, \'Segoe UI\', Helvetica, Arial, sans-serif">\n'
        '<defs><marker id="ah" viewBox="0 0 12 12" refX="10.5" refY="6" markerWidth="12" markerHeight="12" '

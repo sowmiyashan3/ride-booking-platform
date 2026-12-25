@@ -55,7 +55,7 @@ The same flow in the code:
 
 ## 2. Architecture
 
-The diagram at the top shows the whole system ([SVG version](docs/architecture.svg)). Read it left to right:
+The diagram at the top shows the main parts ([SVG version](docs/architecture.svg)), left to right. In a little more detail:
 
 - **Apps** talk to one C++ process: drivers over a WebSocket (32-byte binary GPS pings), riders over REST plus a WebSocket for live updates. An optional **nginx** in front adds TLS.
 - **Network** (Drogon, 4 IO threads) checks the JWT on every call and hands work off without blocking.
