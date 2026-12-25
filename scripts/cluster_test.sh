@@ -1,12 +1,5 @@
 #!/usr/bin/env bash
-# Multi-node checks.
-#
-#   ./scripts/cluster_test.sh            # A: 1 node vs NODES nodes, same load   B: kill -9 one node mid-run
-#
-# A shows what splitting the city costs (trips near a border only see their own
-# node's drivers) and that nothing breaks (0 double bookings, invariants clean).
-# B shows failure isolation: while node 1 is dead, node 0's area keeps booking;
-# after node 1 restarts it recovers ITS trips and they all finish.
+# multi-node checks: 1 node vs N nodes under the same load, then kill -9 one node mid-run
 set -uo pipefail
 cd "$(dirname "$0")/.."
 source scripts/lib.sh

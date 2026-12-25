@@ -144,7 +144,7 @@
     rider: css.getPropertyValue("--rider").trim(),
   };
 
-  // ---- map ------------------------------------------------------------
+  // map
   const map = L.map("map", { zoomControl: true, preferCanvas: true }).setView([32.78, -96.80], 12);
   L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
     subdomains: "abcd", maxZoom: 19,
@@ -152,7 +152,7 @@
   }).addTo(map);
   const surgeLayer = L.layerGroup().addTo(map);
 
-  // ---- canvas overlay for thousands of dots ---------------------------
+  // canvas overlay for thousands of dots
   const canvas = document.getElementById("dots");
   const ctx = canvas.getContext("2d");
   let dpr = 1;
@@ -208,7 +208,7 @@
   }
   requestAnimationFrame(draw);
 
-  // ---- surge zones ----------------------------------------------------
+  // surge zones
   function drawSurge(zones) {
     surgeLayer.clearLayers();
     if (!document.getElementById("show-surge").checked) return;
@@ -223,7 +223,7 @@
     }
   }
 
-  // ---- panel ----------------------------------------------------------
+  // panel
   const fmt = new Intl.NumberFormat("en-US");
   const $ = (id) => document.getElementById(id);
   let last = null, lastSurge = [];

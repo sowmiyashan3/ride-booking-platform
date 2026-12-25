@@ -61,8 +61,7 @@ CREATE TABLE IF NOT EXISTS trips (
     CHECK (state IN ('REQUESTED', 'EXPIRED') OR driver_id IS NOT NULL OR state = 'CANCELLED')
 );
 
--- Defense in depth: even if application code had a bug, the database refuses to
--- give a driver two active trips, or a rider two open requests.
+-- last line of defense: the database refuses two active trips for one driver or rider
 CREATE UNIQUE INDEX IF NOT EXISTS one_active_trip_per_driver
     ON trips (driver_id) WHERE state IN ('MATCHED', 'DRIVER_ARRIVED', 'IN_PROGRESS');
 CREATE UNIQUE INDEX IF NOT EXISTS one_active_trip_per_rider
@@ -73,8 +72,7 @@ CREATE INDEX IF NOT EXISTS trips_active_idx ON trips (state)
 CREATE INDEX IF NOT EXISTS trips_pickup_gix ON trips USING GIST (pickup);
 CREATE INDEX IF NOT EXISTS trips_rider_idx ON trips (rider_id, created_at DESC);
 
--- Append-only audit log of every state change (event sourcing / outbox).
--- seq = trips.version after the change, so (trip_id, seq) is unique and ordered.
+-- append-only audit log, seq = trips.version after the change
 CREATE TABLE IF NOT EXISTS trip_events (
     trip_id     BIGINT NOT NULL REFERENCES trips(id),
     seq         INT NOT NULL,

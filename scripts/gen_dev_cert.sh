@@ -1,13 +1,5 @@
 #!/usr/bin/env bash
-# Creates a private certificate authority and a server certificate for local TLS.
-#
-#   ./scripts/gen_dev_cert.sh          -> certs/ca.crt, certs/server.crt, certs/server.key
-#
-# The server certificate is valid for localhost and 127.0.0.1 (add more names with
-# EXTRA_SAN="DNS:myhost,IP:10.0.0.5"). Clients trust it by trusting certs/ca.crt:
-#   curl --cacert certs/ca.crt https://localhost:8443/health
-#   SSL_CERT_FILE=certs/ca.crt ./build/uberlite_sim --tls on --port 8443 ...
-# In production you'd use a real certificate (e.g. Let's Encrypt) instead.
+# makes a local CA and a server cert for localhost in certs/ (dev only)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p certs

@@ -145,8 +145,7 @@
         return s;
     }
 
-    // ---- map ----------------------------------------------------------------
-
+    // map
     private async Task OnMapClickAsync(LatLng at)
     {
         if (!Auth.SignedIn || _trip is not null || _busy) return;
@@ -208,8 +207,7 @@
         }
     }
 
-    // ---- booking ------------------------------------------------------------
-
+    // booking
     private async Task RequestAsync()
     {
         if (_quote is null || _idempotencyKey is null) return;
@@ -266,8 +264,7 @@
         }
     }
 
-    // ---- live updates -------------------------------------------------------
-
+    // live updates
     private async Task OnSocketMessageAsync(string text)
     {
         JsonElement msg;
@@ -316,10 +313,7 @@
         StateHasChanged();
     }
 
-    /// <summary>
-    /// A safety net for missed pushes (a socket reconnecting, a cluster relay): ask every 5 s.
-    /// The simulator does the same end-of-run reconciliation with GET /v1/trips/{id}.
-    /// </summary>
+    // safety net for missed pushes: check the trip every 5 s
     private void StartPolling()
     {
         StopPolling();
@@ -353,8 +347,7 @@
         catch (HttpRequestException) { }
     }
 
-    // ---- session ------------------------------------------------------------
-
+    // session
     private void OnAuthChanged()
     {
         // New token after a refresh: reconnect so the socket carries it. Signed out: stop.

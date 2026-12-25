@@ -1,13 +1,4 @@
-// REST API.
-//
-//   POST /v1/quotes                 price a ride (fare locked for quote_ttl_s)
-//   POST /v1/trips                  book with a quote  (header: Idempotency-Key)
-//   GET  /v1/trips/{id}             trip status
-//   POST /v1/trips/{id}/cancel      rider cancels
-//   GET  /v1/nearby/trips           PostGIS radius query over trips (analytics)
-//   GET  /v1/drivers/{id}           live driver state (debug)
-//   GET  /v1/surge                  current surge zones
-//   GET  /v1/stats   GET /metrics   GET /health
+// REST API: quotes, trips, cancel, nearby trips, driver state, surge, stats, health
 #include <drogon/HttpAppFramework.h>
 
 #include <cmath>
@@ -51,10 +42,7 @@ bool read_point(const Json::Value& j, const char* key, double& lat, double& lng)
     return geo::valid_coord(lat, lng);
 }
 
-// Which rider is this request acting for?
-//   rider token: the token's rider (a different "rider_id" in the body is refused)
-//   admin token: the body's "rider_id" (admins may act on behalf of riders)
-//   driver token: never
+// which rider this request acts for: the token's rider, or the body's rider_id for admins
 std::optional<int64_t> rider_for(const Caller& c, int64_t body_rider, HttpResponsePtr& err) {
     if (c.is(auth::Role::Rider)) {
         if (body_rider != 0 && body_rider != c.id) {
@@ -100,8 +88,7 @@ void register_http_routes() {
         cb(r);
     });
 
-    // Debug/benchmark helper: zero the latency histograms so the next /v1/stats covers
-    // only the period since this call (the soak test calls it once a minute).
+    // zero the latency histograms so the next /v1/stats only covers time since this call
     app.registerHandler(
         "/v1/stats/reset",
         [](const HttpRequestPtr& req, std::function<void(const HttpResponsePtr&)>&& cb) {
@@ -140,7 +127,7 @@ void register_http_routes() {
         cb(json_resp(k200OK, j));
     });
 
-    // ---- quotes ------------------------------------------------------------
+    // quotes
     app.registerHandler(
         "/v1/quotes",
         [](HttpRequestPtr req) -> Task<HttpResponsePtr> {
@@ -186,7 +173,7 @@ void register_http_routes() {
         },
         {Post});
 
-    // ---- trips -------------------------------------------------------------
+    // trips
     app.registerHandler(
         "/v1/trips",
         [](HttpRequestPtr req) -> Task<HttpResponsePtr> {
@@ -327,12 +314,7 @@ void register_http_routes() {
         },
         {Get});
 
-    // Live map demo (web/map.html). One JSON document per call, built by hand with
-    // snprintf: with 10,000 drivers this is ~350 KB and must stay cheap.
-    //   drivers: [id, lat, lng, s]  s = 1 idle, 2 offer pending, 3 to pickup, 4 at pickup, 5 on trip
-    //   trips:   [trip_id, lat, lng, waiting, age_s]   (still being matched)
-    //   surge:   [{m: multiplier, b: [[lat, lng], ...] hexagon boundary}]
-    // Short URLs for the web apps (static files in web/; /app is the React build in web/react/).
+    // short URLs for the web apps (/app is the React build)
     for (auto [path, page] : {std::pair{"/", "/index.html"}, std::pair{"/map", "/map.html"},
                               std::pair{"/rider", "/rider.html"}, std::pair{"/driver", "/driver.html"},
                               std::pair{"/app", "/react/index.html"}}) {
@@ -431,8 +413,7 @@ void register_http_routes() {
         cb(json_resp(k200OK, j));
     });
 
-    // The fastest road route between two points, as a polyline that follows the streets
-    // (for drawing in the apps; the driver app also drives along it). Any signed-in user.
+    // fastest road route between two points, for drawing in the apps
     app.registerHandler("/v1/route", [](const HttpRequestPtr& req, std::function<void(const HttpResponsePtr&)>&& cb) {
         HttpResponsePtr err;
         if (!authenticate(req, err)) return cb(err);

@@ -17,7 +17,7 @@ public static class TripState
     public static bool IsFinal(string? s) => s is Completed or Cancelled or Expired;
     public static bool IsActive(string? s) => s is Requested or Matched or DriverArrived or InProgress;
 
-    /// <summary>A rider may cancel until the ride starts (IN_PROGRESS → CANCELLED is system-only).</summary>
+    // rider can cancel until the ride starts
     public static bool RiderCanCancel(string? s) => s is Requested or Matched or DriverArrived;
 
     public static string Describe(string? s) => s switch
@@ -53,7 +53,7 @@ public sealed record Quote(string Id, long FareCents, double? SurgeMultiplier, D
     }
 }
 
-/// <summary>The parts of a trip the apps need, from GET /v1/trips/{id} or a WebSocket message.</summary>
+// the trip fields the apps need, from /v1/trips/{id} or a websocket message
 public sealed record TripInfo(long Id, string? State, LatLng? Pickup, LatLng? Dropoff, long? DriverId, long? FareCents)
 {
     public static TripInfo? Parse(JsonElement body)

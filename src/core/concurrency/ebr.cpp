@@ -11,8 +11,7 @@ std::mutex g_manager_mu;
 std::atomic<uint64_t> g_generation{1};
 }  // namespace
 
-// Each thread remembers which slot it owns in each manager, and gives the
-// slot back when the thread exits (if the manager still exists).
+// each thread remembers its slot and gives it back when it exits
 struct EbrThreadSlots {
     int slot[kMaxManagers];
     EpochManager* owner[kMaxManagers];
@@ -85,8 +84,7 @@ EpochManager::Guard EpochManager::pin() {
     auto* slot = my_slot();
     uint64_t e = global_.load(std::memory_order_seq_cst);
     slot->store(e, std::memory_order_seq_cst);
-    // If the epoch moved while we were announcing, re-announce: this guarantees
-    // the writer sees our announcement before it computes the safe epoch.
+    // if the epoch moved while announcing, announce again so the writer can't miss us
     for (;;) {
         uint64_t e2 = global_.load(std::memory_order_seq_cst);
         if (e2 == e) break;

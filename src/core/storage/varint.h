@@ -1,6 +1,4 @@
-// Variable-length integers (LEB128) + zigzag encoding.
-// Small numbers take few bytes: 0..127 -> 1 byte, 128..16383 -> 2 bytes.
-// Zigzag maps signed deltas to small unsigned numbers: 0,-1,1,-2,2 -> 0,1,2,3,4.
+// varint + zigzag so small numbers take few bytes
 #pragma once
 
 #include <cstddef>

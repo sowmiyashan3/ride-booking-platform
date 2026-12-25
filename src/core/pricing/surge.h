@@ -1,14 +1,4 @@
-// Surge pricing per H3 resolution-7 zone (~5 km^2 hexagon).
-//
-//   demand = fare-quote requests in the zone over the last `window_s` seconds
-//   supply = idle drivers in the zone
-//   raw    = 1.0 + slope * (demand/supply - 1), clamped to [1.0, cap]
-//   smooth = EWMA(raw) so prices don't jump around every few seconds
-//   publish only if it moved by >= hysteresis (no flicker between 1.4x and 1.5x)
-//
-// Pillar 7 (snapshots): the computed table is an immutable, versioned snapshot.
-// Readers grab the current pointer with NO lock (protected by EBR, pillar 3),
-// and a fare quote records the snapshot version it was priced with.
+// surge per zone from demand vs idle drivers, smoothed so prices don't jump, read without locks
 #pragma once
 
 #include <atomic>

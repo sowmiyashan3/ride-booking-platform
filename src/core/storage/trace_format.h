@@ -1,23 +1,4 @@
-// On-disk format of the GPS trace archive (pillars 4, 5, 6).
-//
-// A segment file is a sequence of blocks, each starting on a 4096-byte boundary
-// (required for O_DIRECT):
-//
-//   +----------------------- BlockHeader (40 bytes) ------------------------+
-//   | magic "ULTB" | version | flags | records | payload_len | raw_len |    |
-//   | base_ts_ms | block_no | crc32c (over header-with-crc=0 + payload)      |
-//   +-----------------------------------------------------------------------+
-//   | payload: records (optionally LZ4-compressed)                          |
-//   | zero padding up to the next 4096 boundary                             |
-//   +-----------------------------------------------------------------------+
-//
-// Record = varint(driver_id) varint(zz(dts)) varint(zz(dlat_e6)) varint(zz(dlng_e6))
-// Deltas are against the SAME driver's previous point. The delta state is reset
-// every `kKeyframeInterval` blocks (a "keyframe"), so a corrupt block can make at
-// most the rest of its keyframe group undecodable, never the whole file.
-//
-// A raw point is 32 bytes (id, ts, lat, lng as 8-byte values). A moving driver's
-// delta-encoded point is usually ~8 bytes.
+// trace file format: 4 KiB aligned blocks with a CRC, delta + varint + LZ4, keyframe every few blocks
 #pragma once
 
 #include <cstddef>
@@ -74,8 +55,7 @@ public:
     bool empty() const { return records_ == 0; }
     uint32_t records() const { return records_; }
 
-    // Writes the finished block into `out` (must be kBlockSize, 4096-aligned).
-    // Returns bytes to write (header + payload + padding, multiple of 4096).
+    // writes the block into out, returns how many bytes to write
     std::size_t seal(uint8_t* out, bool try_lz4);
 
     void start_segment() { block_no_ = 0; }  // each segment file starts at block 0
@@ -98,8 +78,7 @@ struct DecodeStats {
     uint64_t stored_bytes = 0, raw_bytes = 0, lz4_blocks = 0;
 };
 
-// Reads a whole segment file. Stops a keyframe group at the first bad block.
-// Calls `sink` for every decoded point (may be null).
+// reads a whole segment file, skips the rest of a keyframe group after a bad block
 bool decode_segment(const std::string& path, DecodeStats& st, void (*sink)(const Point&, void*) = nullptr,
                     void* ctx = nullptr, std::string* err = nullptr);
 

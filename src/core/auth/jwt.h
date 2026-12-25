@@ -1,17 +1,4 @@
-// JSON Web Tokens (HS256) for authenticating riders, drivers and admins.
-//
-// A token is three base64url parts:  header.payload.signature
-//   header    {"alg":"HS256","typ":"JWT"}
-//   payload   {"sub":"42","role":"driver","iat":...,"exp":...,"iss":"uber-lite","jti":"<random>"}
-//   signature HMAC-SHA256(secret, header + "." + payload)
-//
-// The server never stores sessions: whoever holds a token signed with the
-// server's secret is who the token says. So verify() is strict:
-//   * the signature is checked FIRST, with a constant-time comparison (a normal
-//     memcmp would leak how many bytes matched through its timing);
-//   * only "HS256" is accepted: a token claiming "alg":"none" (unsigned) or any
-//     other algorithm is rejected, a classic JWT attack;
-//   * expiry, issuer and role are checked only after the signature is valid.
+// HS256 JWTs, verify checks the signature first in constant time and only accepts HS256
 #pragma once
 
 #include <cstdint>

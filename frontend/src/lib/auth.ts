@@ -1,13 +1,4 @@
-// Sign-in, token refresh and API calls, shared by the rider and driver apps.
-//
-// Development login: POST /v1/auth/dev-token returns an access token (15 min) and a
-// refresh token. Both are kept in this tab's sessionStorage, so a reload keeps you
-// signed in and a rider tab and a driver tab can be two different people. The access
-// token is refreshed a minute before it expires.
-//
-// React components read the session through useSession(), which is built on
-// useSyncExternalStore: every component re-renders when the token changes, and the
-// WebSocket effects (which depend on the token) reconnect with the new one.
+// sign in, token refresh and API calls for both apps, session lives in sessionStorage per tab
 import { useSyncExternalStore } from "react";
 
 export type Role = "rider" | "driver";
@@ -54,8 +45,7 @@ export class Auth {
     if (this.session.token) this.armRefresh();
   }
 
-  // ---- store interface for useSyncExternalStore (the snapshot object is replaced on
-  // every change, never mutated, so React can compare it by reference)
+  // store for useSyncExternalStore, snapshot is replaced on every change so React can compare by reference
   subscribe = (fn: () => void) => {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
@@ -92,8 +82,7 @@ export class Auth {
     this.set({ role: this.app, id: j.id, ...this.fromReply(j) });
   }
 
-  // Refresh tokens work once (the server rotates them, and a reused one ends the
-  // session), so concurrent callers share one refresh request.
+  // refresh tokens are single use, so concurrent callers share one refresh request
   refresh(): Promise<boolean> {
     if (!this.session.refresh) return Promise.resolve(false);
     this.refreshing ??= (async () => {

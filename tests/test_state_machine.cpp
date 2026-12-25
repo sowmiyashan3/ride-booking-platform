@@ -32,8 +32,7 @@ TEST(StateMachine, TerminalStatesAreAbsorbing) {
             for (auto a : {Actor::Rider, Actor::Driver, Actor::System}) EXPECT_FALSE(next_state(s, e, a));
 }
 
-// Property test: any random sequence of events never escapes the state graph,
-// a driver is only assigned in MATCHED/ARRIVED/IN_PROGRESS, and terminal is forever.
+// property test: random events never leave the state graph and final states stay final
 TEST(StateMachine, RandomWalkProperty) {
     std::mt19937 rng(42);
     const TripEvent evs[] = {TripEvent::Match, TripEvent::Arrive, TripEvent::Start,

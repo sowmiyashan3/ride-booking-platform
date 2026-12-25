@@ -1,10 +1,4 @@
-# Infrastructure for Uber-lite.
-#
-#   docker compose up -d                          # Postgres+PostGIS and Redis only (run the server natively)
-#   docker compose --profile monitoring up -d     # + Prometheus (:9090) and Grafana (:3000, admin/admin)
-#   docker compose --profile app up -d --build    # + the server itself in a container
-#
-# Memory limits keep everything comfortable on an 8 GB laptop.
+# Postgres+PostGIS and Redis (add --profile monitoring for Prometheus/Grafana, --profile app for the server)
 services:
   postgres:
     image: postgis/postgis:16-3.4
@@ -61,8 +55,7 @@ services:
       - traces:/app/data/traces
     ulimits:
       nofile: { soft: 1048576, hard: 1048576 }
-    # Docker's default seccomp profile blocks io_uring syscalls. Without this the
-    # trace archiver still works, but falls back to pwrite() (see /health).
+    # Docker's default seccomp blocks io_uring, without this the archiver falls back to pwrite
     security_opt: ["seccomp:unconfined"]
     mem_limit: 1g
 

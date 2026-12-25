@@ -1,5 +1,4 @@
-// Thin Leaflet wrapper called from C# (Services/LeafletMap.cs) through JS interop.
-// C# says WHAT should be on the map; this file only knows HOW to draw it.
+// small Leaflet wrapper called from C# (LeafletMap.cs)
 (function () {
   const maps = {};
 
@@ -21,7 +20,7 @@
     return L.circleMarker([lat, lng], { radius: style.radius, color: style.color, fillColor: style.fill, fillOpacity: 0.9, weight: 3 });
   }
 
-  // Moves a marker smoothly over ~0.9 s (about one GPS ping), so cars glide instead of jumping.
+  // move a marker smoothly over ~0.9 s so cars glide instead of jumping
   function glideTo(marker, lat, lng) {
     if (marker._ulAnim) cancelAnimationFrame(marker._ulAnim);
     const from = marker.getLatLng();

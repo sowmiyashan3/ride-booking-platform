@@ -20,8 +20,7 @@ stop_everything() {
   fi
 }
 
-# Start the server in the background and wait (max 15 s) until it reports ready.
-# Sets SERVER to its PID.
+# start the server in the background and wait up to 15 s until it is ready
 start_server() {
   local log=$1
   "$BUILD/uberlite_server" "${CONFIG:-config/config.json}" > "$log" 2>&1 &

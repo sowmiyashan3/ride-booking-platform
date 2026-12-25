@@ -1,13 +1,4 @@
-// Trip lifecycle as a compile-time transition table.
-//
-//   REQUESTED --match--> MATCHED --arrive--> DRIVER_ARRIVED --start--> IN_PROGRESS --end--> COMPLETED
-//       |                   |                      |
-//       +-expire-> EXPIRED  +------cancel----------+---------> CANCELLED
-//       +-cancel-> CANCELLED
-//
-// Every transition says WHO may trigger it. The database enforces the same rule
-// with "UPDATE ... WHERE state = <from>", so two concurrent transitions can never
-// both succeed (optimistic concurrency).
+// trip states as a compile-time table, each step says who may trigger it
 #pragma once
 
 #include <array>

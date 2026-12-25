@@ -1,14 +1,5 @@
 #!/usr/bin/env bash
-# Straight-line vs road-travel-time matching, on a real road network.
-#
-#   ./scripts/compare_pickup_cost.sh                       # Utrecht graph (data/roads-utrecht.bin)
-#   ROADS=data/roads.bin CENTER=32.78,-96.80 RADIUS=8 ./scripts/compare_pickup_cost.sh   # your Dallas graph
-#
-# Drivers and pickups are placed on real streets. A pickup takes as long as the real
-# drive on the road graph (x TIME_SCALE, so a 4-minute drive takes 1 simulated minute),
-# so picking the driver who is truly closest by road frees drivers sooner.
-# Runs greedy and batch matching, each with pickup_cost = distance and = eta.
-# The service area must cover the city: ./scripts/add_service_area.sh <name> <bounds>.
+# straight-line vs road-time matching on a real road network (ROADS=data/roads.bin CENTER=lat,lng RADIUS=km for your city)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 source scripts/lib.sh
@@ -35,7 +26,7 @@ base = json.load(open("config/config.json"))
 for mode in ("greedy", "batch"):
     for cost in ("distance", "eta"):
         c = json.loads(json.dumps(base)); u = c["custom_config"]["uberlite"]
-        # max_speed_mps: pickups are time-compressed, so simulated cars move faster than real ones.
+        # pickups are time-compressed, so simulated cars move faster than real ones
         u.update({"road_graph": roads, "pickup_cost": cost, "matching_mode": mode, "max_speed_mps": 200})
         json.dump(c, open(f"{out}/config_{mode}_{cost}.json", "w"), indent=2)
 PY

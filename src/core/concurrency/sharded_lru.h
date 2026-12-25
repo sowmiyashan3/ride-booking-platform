@@ -1,9 +1,4 @@
-// Sharded LRU cache.
-//
-// Pillar 1 + 3: one big LRU behind one mutex becomes a bottleneck when many
-// threads hit it. We split keys across N independent shards (each with its own
-// mutex, list and hash map), so threads only contend when they touch the same shard.
-// Used for the Idempotency-Key -> response cache.
+// LRU cache split into shards so threads rarely fight over one lock, used for idempotency replays
 #pragma once
 
 #include <cstddef>

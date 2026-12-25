@@ -172,8 +172,7 @@ uint32_t RoadGraph::nearest_node(double lat, double lng, double* dist_m) const {
                     }
                 }
             }
-        // After ring r, any unvisited node is at least r cells away (a cell is narrower
-        // east-west by cos(lat)): stop once nothing closer can exist.
+        // after ring r nothing unvisited can be closer, so stop
         if (best != UINT32_MAX && best_d < r * kCellDeg * 111000 * std::cos(lat * M_PI / 180)) break;
     }
     if (dist_m) *dist_m = best_d;

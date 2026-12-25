@@ -1,13 +1,5 @@
 #!/usr/bin/env bash
-# Soak test: run a steady, realistic load for a long time and record, once a minute,
-# the server's memory, CPU and latency. Anything that slowly gets worse (a memory
-# leak, a growing queue, latency drift) shows up as a trend in soak.csv.
-#
-#   ./scripts/soak_test.sh                          # 120 min, 5000 drivers @ 6 Hz = 30k pings/s
-#   MINUTES=30 ./scripts/soak_test.sh               # shorter
-#   MINUTES=240 DRIVERS=10000 PING_HZ=3 ./scripts/soak_test.sh
-#
-# Output: results/soak-<timestamp>/soak.csv, summary.txt, sim.txt, server.log, invariants.txt
+# soak test: steady load for hours, records memory, CPU and latency every minute (MINUTES=30 for shorter)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 source scripts/lib.sh

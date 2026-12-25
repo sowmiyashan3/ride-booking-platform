@@ -1,5 +1,4 @@
--- Correctness invariants. Every query should return 0 rows / 0.
--- Run:  psql -h 127.0.0.1 -U uberlite -d uberlite -f scripts/check_invariants.sql
+-- correctness checks, every query should return no rows
 \pset footer off
 \echo '1. drivers with more than one active trip (double booking):'
 SELECT driver_id, count(*) FROM trips

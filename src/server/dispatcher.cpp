@@ -31,9 +31,7 @@ Dispatcher::Dispatcher(App& app)
 
 Dispatcher::~Dispatcher() { stop_workers(); }
 
-// ---------------------------------------------------------------------------
-// Worker pool
-// ---------------------------------------------------------------------------
+// worker pool
 void Dispatcher::start_workers() {
     if (running_.exchange(true)) return;
     int n = std::max(1, app_.cfg.matcher_threads);
@@ -68,7 +66,7 @@ void Dispatcher::enqueue(const MatchTask& t) {
         signal_.notify_one();
         return;
     }
-    // Queue full (extreme overload): do the work on the caller's thread instead of dropping it.
+    // queue full, do the work on this thread instead of dropping it
     metrics().matcher_queue_full.fetch_add(1, std::memory_order_relaxed);
     handle(t);
 }
@@ -80,9 +78,7 @@ void Dispatcher::worker_loop() {
             handle(t);
             continue;
         }
-        // Idle: read the signal, re-check the queue, then sleep until the signal
-        // changes. Reading before re-checking means an enqueue between the two can't
-        // be missed: it bumps the signal, so wait() returns immediately.
+        // idle: read the signal, re-check the queue, then sleep so an enqueue in between isn't missed
         uint32_t s = signal_.load(std::memory_order_acquire);
         if (tasks_.try_pop(t)) {
             handle(t);
@@ -102,9 +98,7 @@ void Dispatcher::handle(const MatchTask& t) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Small helpers
-// ---------------------------------------------------------------------------
+// helpers
 void Dispatcher::schedule(int ms, std::function<void()> fn) {
     drogon::app().getLoop()->runAfter(ms / 1000.0, std::move(fn));
 }
@@ -159,9 +153,7 @@ bool Dispatcher::release_driver(uint32_t idx, int64_t trip_id, const Json::Value
     d.trip_state.store(Driver::kNoTripState, std::memory_order_release);
     if (!d.try_transition(DriverState::Reserved, DriverState::Idle))
         d.try_transition(DriverState::OnTrip, DriverState::Idle);
-    // ORDER MATTERS: tell the driver "you're free" BEFORE anyone can match them.
-    // Otherwise a fast matcher thread can send a new offer that arrives before
-    // "trip_completed" (found by the simulator's double-offer check).
+    // tell the driver they're free before they can be matched again, or a new offer can beat trip_completed
     if (notice) send_driver(idx, *notice);
     d.handoff_check.store(true, std::memory_order_release);  // cluster: maybe they ended up in another node's area
     if (d.connected.load(std::memory_order_acquire)) {
@@ -190,9 +182,7 @@ void Dispatcher::insert_pending(const TripRow& t, uint64_t created_ns, bool reco
     s.m.emplace(t.id, std::move(p));
 }
 
-// ---------------------------------------------------------------------------
-// Matching
-// ---------------------------------------------------------------------------
+// matching
 void Dispatcher::start(const TripRow& t, uint64_t created_ns) {
     if (app_.cfg.auto_mode()) {
         std::lock_guard<std::mutex> lk(demand_mu_);
@@ -216,8 +206,7 @@ void Dispatcher::driver_available(uint32_t idx) {
     enqueue(t);
 }
 
-// Sends the offer. Caller holds lk (the trip's stripe) and has already reserved
-// the driver; this releases lk before doing any network I/O.
+// sends the offer, caller holds the lock and has reserved the driver, lock is released before network I/O
 bool Dispatcher::use_eta() const { return app_.cfg.pickup_cost == "eta" && !app_.roads.empty(); }
 
 void Dispatcher::etas_for(double plat, double plng, const Candidate* c, std::size_t n, std::vector<double>& out) const {
@@ -273,13 +262,7 @@ void Dispatcher::send_offer(Pending& p, uint32_t idx, double dist_m, double eta_
     });
 }
 
-// Search the nearest IDLE drivers for this trip and try to reserve one.
-//
-// If EVERY candidate was grabbed by another matcher between our search and our
-// CAS (a burst: 60 riders at one spot all see the same 16 nearest drivers), we
-// search again: the next search skips the now-reserved drivers and returns the
-// next-nearest free ones. Only when there are truly no free drivers in range do
-// we give up and let the trip wait.
+// find the nearest idle drivers and reserve one, search again if others grabbed all of them first
 bool Dispatcher::try_nearby_drivers(Pending& p, std::unique_lock<std::mutex>& lk) {
     static thread_local Arena arena(32 * 1024);  // zero mallocs per search in steady state
     constexpr int kMaxRounds = 4;
@@ -361,11 +344,7 @@ void Dispatcher::match_trip(int64_t trip_id, bool safety_net) {
     // Park the trip. From now on, any driver that becomes IDLE nearby finds it.
     set_waiting(p, true);
 
-    // Lost-wake-up guard. A driver may have become IDLE *between* our search and
-    // the insert above, and checked the waiting index before our trip was in it.
-    // Both sides do "write, full fence, read": the driver writes IDLE then reads
-    // the index; we write the index then read driver states. With a fence on each
-    // side, at least one of us must see the other's write.
+    // lost wake-up guard: write, full fence, read on both sides so the driver and the trip can't miss each other
     std::atomic_thread_fence(std::memory_order_seq_cst);
     if (try_nearby_drivers(p, lk)) metrics().wakeup_guard_matches.fetch_add(1, std::memory_order_relaxed);
 }
@@ -424,8 +403,7 @@ void Dispatcher::match_driver(uint32_t idx) {
     }
 }
 
-// Expiry + safety net. Runs on Drogon's main loop every sweep_interval_ms; it only
-// looks at bookkeeping (no geo searches) and hands real work to the workers.
+// expiry and safety net sweep on the main loop, only bookkeeping, real work goes to the workers
 void Dispatcher::sweep() {
     int64_t now = wall_ms();
     std::vector<std::pair<int64_t, int64_t>> to_expire;  // (trip, rider)
@@ -440,9 +418,7 @@ void Dispatcher::sweep() {
                 it = s.m.erase(it);
                 continue;
             }
-            // Exponential backoff (10 s, 20 s, 40 s ...): the safety net only exists for
-            // rare cases (an idle driver drifting into range without entering a new
-            // hexagon), so it must stay cheap even with thousands of waiting trips.
+            // safety net backs off 10 s, 20 s, 40 s so it stays cheap with many waiting trips
             int64_t backoff = static_cast<int64_t>(app_.cfg.safety_net_ms) << std::min(p.safety_retries, 4);
             if (p.waiting && p.offered_idx == UINT32_MAX && now - p.last_attempt_ms >= backoff) {
                 p.last_attempt_ms = now;
@@ -456,19 +432,7 @@ void Dispatcher::sweep() {
     for (int64_t trip : to_retry) enqueue({MatchTask::MatchTrip, true, trip, 0, 0});
 }
 
-// Batch mode: one round of optimal assignment.
-//
-//   1. snapshot every trip that has no offer out (under its stripe lock, briefly)
-//   2. for each, the nearest free drivers within max_pickup_m (minus declined /
-//      disconnected ones) -> a sparse bipartite graph
-//   3. plan_batch(): split into connected components, Hungarian on each
-//   4. apply: lock the trip, re-check it still needs a driver, CAS the driver
-//      IDLE -> RESERVED, send the offer. Anything that changed meanwhile (trip
-//      cancelled, driver went busy) is simply skipped and retried next round.
-//
-// Only one round runs at a time (batch_busy_), so the solver never races itself;
-// the CAS still protects against everything else (cancels, timeouts).
-// auto mode: re-decide which zones batch, from trips waiting vs free drivers nearby.
+// auto mode: decide which zones use batch, from waiting trips vs free drivers nearby
 template <typename SnapVec>
 void Dispatcher::update_zone_modes(const SnapVec& snaps) {
     std::unordered_map<geo::Cell, ZoneLoad> load;
@@ -509,8 +473,7 @@ void Dispatcher::update_zone_modes(const SnapVec& snaps) {
     m.zone_switches_to_greedy.fetch_add(static_cast<uint64_t>(dec.left), std::memory_order_relaxed);
     auto next = std::make_shared<const std::unordered_set<geo::Cell>>(std::move(dec.batch));
     batch_zones_.store(next, std::memory_order_release);
-    // Zones that just went back to greedy: their waiting trips were never parked in the
-    // waiting index (batch handled them), so hand each one to greedy matching now.
+    // zones back on greedy: hand their waiting trips to greedy matching now
     for (auto& s : snaps)
         if (current->count(s.zone) && !next->count(s.zone)) enqueue({MatchTask::MatchTrip, false, s.trip_id, 0, 0});
 }
@@ -741,9 +704,7 @@ void Dispatcher::expire(int64_t trip_id, int64_t rider_id) {
     });
 }
 
-// ---------------------------------------------------------------------------
-// Trip lifecycle after matching (driver-driven)
-// ---------------------------------------------------------------------------
+// trip lifecycle after matching (driver events)
 void Dispatcher::on_driver_event(uint32_t idx, int64_t trip_id, TripEvent ev) {
     Driver& d = app_.drivers.at(idx);
     if (d.trip_id.load() != trip_id || d.get_state() != DriverState::OnTrip) {
@@ -800,8 +761,7 @@ void Dispatcher::on_driver_event(uint32_t idx, int64_t trip_id, TripEvent ev) {
 }
 
 void Dispatcher::on_driver_disconnected(uint32_t idx) {
-    // RESERVED drivers keep their offer until it times out (they may reconnect);
-    // ON_TRIP drivers keep their trip. Only IDLE drivers go offline now.
+    // only idle drivers go offline now, reserved and on-trip drivers keep their offer or trip
     app_.mark_driver_offline_if_idle(idx);
 }
 
@@ -824,8 +784,7 @@ Task<Dispatcher::CancelResult> Dispatcher::cancel_by_rider(int64_t trip_id, int6
         m["trip_id"] = static_cast<Json::Int64>(trip_id);
         release_driver(offered, trip_id, &m);
     }
-    // 2. Optimistic transition with retry: the state may change under us
-    //    (e.g. a driver accepts at the same moment).
+    // optimistic transition with retry since the state may change at the same moment
     for (int attempt = 0; attempt < 3; ++attempt) {
         auto t = co_await app_.repo->get_trip(trip_id);
         Json::Value err;

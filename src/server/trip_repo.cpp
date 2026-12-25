@@ -20,8 +20,7 @@ constexpr const char* kTripCols =
     "fare_cents, surge_x100, quote_id::text AS quote_id, "
     "(extract(epoch from created_at) * 1000)::bigint AS created_ms, node_id";
 
-// Classify a database error by SQLSTATE. (Drogon 1.8's Postgres driver throws a
-// generic SqlError instead of the typed UniqueViolation, so we check the code.)
+// classify DB errors by SQLSTATE since Drogon 1.8 throws a generic SqlError
 std::string sql_state(const drogon::orm::DrogonDbException& e) {
     if (auto* se = dynamic_cast<const drogon::orm::SqlError*>(&e.base())) {
         if (!se->sqlState().empty()) return se->sqlState();
@@ -79,8 +78,7 @@ drogon::orm::DbClientPtr TripRepo::db() { return drogon::app().getDbClient("defa
 Task<std::optional<QuoteRow>> TripRepo::insert_quote(int64_t rider_id, double plat, double plng, double dlat,
                                                      double dlng, const FareEstimate& f, uint64_t surge_version,
                                                      int ttl_s) {
-    // PostGIS on the (cold) quote path: is the pickup inside a service area?
-    // One round trip: the INSERT only happens if the polygon covers the point.
+    // PostGIS check on the quote path: only insert if the pickup is inside a service area
     auto r = co_await db()->execSqlCoro(
         "INSERT INTO fare_quotes (rider_id, pickup, dropoff, distance_m, duration_s, fare_cents, surge_x100, "
         "                         surge_version, expires_at) "
@@ -101,8 +99,7 @@ Task<CreateResult> TripRepo::create_trip(const std::string& quote_id, int64_t ri
                                          int node_id) {
     bool rider_busy = false;
     try {
-        // Insert the trip and its first audit event atomically. ON CONFLICT makes a
-        // retried request (same Idempotency-Key) a no-op instead of a second trip.
+        // insert the trip and its first audit event together, ON CONFLICT makes a retry a no-op
         auto r = co_await db()->execSqlCoro(
             std::string("WITH q AS ("
                         "  SELECT * FROM fare_quotes "
@@ -122,8 +119,7 @@ Task<CreateResult> TripRepo::create_trip(const std::string& quote_id, int64_t ri
         if (!r.empty()) co_return CreateResult{CreateStatus::Created, row_to_trip(r[0])};
     } catch (const drogon::orm::DrogonDbException& e) {
         if (is_unique_violation(e)) {
-            // Partial unique index: a rider can only have one active trip. (Or: two
-            // identical retries raced and the loser hit this index first; checked below.)
+            // partial unique index: one active trip per rider (or two identical retries raced, checked below)
             rider_busy = true;
         } else if (is_bad_input(e)) {
             co_return CreateResult{CreateStatus::QuoteInvalid, {}};  // e.g. malformed uuid
@@ -145,8 +141,7 @@ Task<TransitionResult> TripRepo::transition(int64_t trip_id, TripState from, Tri
                                             int64_t set_driver, int64_t require_driver, std::string payload) {
     uint64_t t0 = now_ns();
     try {
-        // Compare-and-set in SQL: "WHERE state = from" is the optimistic lock.
-        // version is bumped and the audit row uses it as its sequence number.
+        // WHERE state = from is the optimistic lock, version doubles as the audit sequence
         auto r = co_await db()->execSqlCoro(
             "WITH u AS ("
             "  UPDATE trips SET state = $3, version = version + 1, updated_at = now(), "
@@ -168,8 +163,7 @@ Task<TransitionResult> TripRepo::transition(int64_t trip_id, TripState from, Tri
         co_return TransitionResult::Ok;
     } catch (const drogon::orm::DrogonDbException& e) {
         if (!is_unique_violation(e)) throw;
-        // one_active_trip_per_driver index fired: the database refused to give a
-        // driver two active trips. Our in-memory CAS should make this impossible.
+        // the DB refused a second active trip for a driver, the in-memory CAS should make this impossible
         metrics().double_assign_violations.fetch_add(1, std::memory_order_relaxed);
         co_return TransitionResult::DriverBusy;
     }

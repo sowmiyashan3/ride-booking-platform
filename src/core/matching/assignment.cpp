@@ -10,13 +10,7 @@ namespace ul {
 
 namespace {
 
-// Hungarian algorithm with potentials (Kuhn–Munkres, the "e-maxx" formulation).
-// Requires rows <= cols. a is 1-indexed: a[i][j], i in 1..n, j in 1..m.
-//
-// Idea: keep a price u[i] per row and v[j] per column such that
-// a[i][j] - u[i] - v[j] >= 0 for every cell, with equality on matched cells.
-// Each row is added by growing a shortest augmenting path over "tight" cells,
-// adjusting prices by the smallest slack (delta) whenever the path gets stuck.
+// Hungarian algorithm with potentials (e-maxx version), needs rows <= cols, 1-indexed
 std::vector<int> hungarian(const std::vector<std::vector<double>>& a, int n, int m) {
     const double INF = std::numeric_limits<double>::infinity();
     std::vector<double> u(static_cast<size_t>(n) + 1, 0), v(static_cast<size_t>(m) + 1, 0);

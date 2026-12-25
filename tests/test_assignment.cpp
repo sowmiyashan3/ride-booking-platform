@@ -19,8 +19,7 @@ double total(const std::vector<BatchAssignment>& a) {
     return s;
 }
 
-// Brute force over every way to assign rows to distinct columns (or leave them
-// out). Returns (max number of allowed pairs, min total cost for that number).
+// brute force over every assignment, returns max allowed pairs and min cost
 std::pair<int, double> brute_force(const std::vector<std::vector<double>>& c) {
     int n = static_cast<int>(c.size()), m = static_cast<int>(c[0].size());
     std::pair<int, double> best{-1, 0};
@@ -143,15 +142,14 @@ TEST(Assignment, BatchBeatsGreedyOnRandomCity) {
     EXPECT_LT(avg_b, avg_g);
 }
 
-// ---- per-zone greedy/batch choice (auto mode) ---------------------------------
-
+// per-zone greedy/batch choice (auto mode)
 #include "core/matching/zone_modes.h"
 
 TEST(ZoneModes, BatchWhereDriversAreScarceWithHysteresis) {
     ZoneModeConfig cfg{3, 0.5, 0.15};
     std::unordered_set<geo::Cell> batch;
     const geo::Cell downtown = 1, suburb = 2, quiet = 3;
-    // 10 trips waiting downtown for 4 free drivers: switch. Suburb: 1 waiting, 30 free: stay greedy.
+    // busy downtown switches to batch, quiet suburb stays greedy
     auto d = decide_zone_modes(batch, {{downtown, {10, 4}}, {suburb, {1, 30}}}, cfg);
     EXPECT_TRUE(d.batch.count(downtown));
     EXPECT_FALSE(d.batch.count(suburb));

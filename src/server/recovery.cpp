@@ -1,11 +1,4 @@
-// Crash recovery (pillar 5). Runs once at startup, before the API accepts trips.
-//
-// In-memory state (driver states, pending offers) is lost when the process dies.
-// The database is the source of truth, so we rebuild from it:
-//   * trips MATCHED / DRIVER_ARRIVED / IN_PROGRESS -> their driver is put back into
-//     ON_TRIP, so a reconnecting driver can never be offered a second trip.
-//   * trips REQUESTED -> offers in flight were lost; matching restarts for them.
-//   * last known driver positions are loaded from Redis (warm geo index).
+// crash recovery at startup: rebuild driver states from Postgres and positions from Redis before taking trips
 #include <drogon/HttpAppFramework.h>
 #include <drogon/nosql/RedisClient.h>
 #include <trantor/utils/Logger.h>

@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
-# Installs everything needed to build and run Uber-lite on Ubuntu 24.04 or newer
-# (tested on 24.04; adapts to 26.04 "resolute", which ships a newer PostgreSQL).
+# installs everything needed on Ubuntu 24.04 or newer
 set -euo pipefail
 
 sudo apt-get update
 
-# PostgreSQL's major version differs per Ubuntu release (16 on 24.04, newer on 26.04),
-# so ask apt which version the default "postgresql" package points to.
+# Postgres version differs per Ubuntu release, so ask apt which one is default
 PGV=$(apt-cache depends postgresql 2>/dev/null | grep -oE 'postgresql-[0-9]+' | head -1 | cut -d- -f2)
 if [[ -z "${PGV}" ]]; then
   echo "could not detect the PostgreSQL version from apt" >&2
@@ -21,8 +19,7 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
   libh3-dev liburing-dev liblz4-dev libgtest-dev \
   "postgresql-${PGV}" "postgresql-${PGV}-postgis-3" redis-server python3
 
-# Road graph builder (tools/build_road_graph, reads OpenStreetMap extracts) and the
-# TLS proxy (scripts/tls_proxy.sh). Both optional for the core server.
+# optional: road graph builder and nginx for TLS
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
   libosmium2-dev libprotozero-dev libbz2-dev libexpat1-dev nginx-core libnginx-mod-stream ||
   echo "note: road-graph tool / nginx not installed (optional)"

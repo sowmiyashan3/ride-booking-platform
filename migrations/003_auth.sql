@@ -1,7 +1,4 @@
--- Refresh tokens (see src/server/auth_api.cpp).
--- Only the SHA-256 hash of each token is stored: a leaked table can't be used to log in.
--- family = every token descended from one login. Reusing an already-used token
--- revokes the whole family (it means the token was copied).
+-- refresh tokens, only the SHA-256 hash is stored, reusing a used token revokes the whole login
 CREATE TABLE IF NOT EXISTS refresh_tokens (
     token_hash  TEXT PRIMARY KEY,
     family      TEXT NOT NULL,

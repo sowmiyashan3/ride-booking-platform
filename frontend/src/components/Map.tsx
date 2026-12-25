@@ -1,11 +1,4 @@
-// The street map and the things drawn on it, as React components.
-//
-// Leaflet manages its own DOM, so React doesn't render the map itself. Instead
-// useLeafletMap() creates one Leaflet map in an effect, and <Marker> / <RoutePath>
-// are components that render nothing: each one adds a Leaflet layer when it mounts,
-// updates it when its props change, and removes it when it unmounts. The pages then
-// describe the map declaratively ("there is a pickup pin here, a route there") and
-// React keeps Leaflet in sync.
+// Leaflet map as React components, Marker and RoutePath render nothing and just sync one layer
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
@@ -79,8 +72,7 @@ const ICONS = {
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** A pin or car on the map. With `glide`, position changes animate over ~1 s
- *  (positions arrive once a second, so the car moves smoothly instead of jumping). */
+/** pin or car on the map, glide animates position changes so the car moves smoothly */
 export function Marker({ map, at, kind, glide = false }: { map: L.Map | null; at: LatLng | null; kind: keyof typeof ICONS; glide?: boolean }) {
   const marker = useRef<L.Marker | null>(null);
   const frame = useRef(0);

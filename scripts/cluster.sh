@@ -1,14 +1,5 @@
 #!/usr/bin/env bash
-# Run several uber-lite nodes on one machine (each owns part of the city).
-#
-#   ./scripts/cluster.sh start 3            # nodes on :8080 :8081 :8082 (logs in data/cluster/)
-#   ./scripts/cluster.sh stop
-#   ./build/uberlite_sim --nodes 127.0.0.1:8080,127.0.0.1:8081,127.0.0.1:8082 ...
-#
-# Every node gets its own config (port, trace directory, cluster.node_id) generated
-# from BASE (default config/config.json). They share Postgres and Redis.
-# On separate machines: give each node the same "cluster.nodes" list with the
-# addresses clients use to reach them, and its own "node_id" (or UL_NODE_ID=k).
+# run several nodes on one machine: ./scripts/cluster.sh start 3 / stop (they share Postgres and Redis)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 BUILD=${BUILD:-build}

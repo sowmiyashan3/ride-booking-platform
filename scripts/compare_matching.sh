@@ -1,11 +1,5 @@
 #!/usr/bin/env bash
-# Greedy vs batch matching on the same workload, scarce supply.
-#
-#   ./scripts/compare_matching.sh                    # 200 drivers, 4 trips/s, 150 s, twice each
-#   DRIVERS=300 RATE=5 ./scripts/compare_matching.sh  # plenty of drivers: batch barely helps
-#
-# The pickup drive takes distance / PICKUP_SPEED seconds, so a shorter pickup
-# really does free the driver sooner. Results go to results/matching-<timestamp>/.
+# greedy vs batch matching on the same workload (DRIVERS=300 RATE=5 for plenty of drivers)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 source scripts/lib.sh

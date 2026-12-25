@@ -3,11 +3,7 @@ using System.Text.Json;
 
 namespace UberLite.Core;
 
-/// <summary>
-/// Tolerant readers for the server's JSON. Each takes several candidate names, so a field
-/// called trip_id or id, fare_cents or price_cents, pickup:{lat,lng} or pickup_lat/pickup_lng
-/// all work. (The JS app once read trip "id" while the API sent "trip_id"; this avoids that class of bug.)
-/// </summary>
+// lenient JSON readers that accept a few field names (trip_id or id, nested or flat points)
 public static class Json
 {
     public static string? String(JsonElement obj, params string[] names)
@@ -68,10 +64,7 @@ public static class Json
         return true;
     }
 
-    /// <summary>
-    /// Reads a point called <paramref name="name"/>: either a nested object ("pickup":{...})
-    /// or flat fields ("pickup_lat","pickup_lng"). With name "" it reads lat/lng on the object itself.
-    /// </summary>
+    // reads a point as "pickup":{lat,lng} or pickup_lat/pickup_lng, empty name reads lat/lng on the object
     public static LatLng? Point(JsonElement obj, string name)
     {
         if (obj.ValueKind != JsonValueKind.Object) return null;
@@ -82,7 +75,7 @@ public static class Json
         return lat is null || lng is null ? null : new LatLng(lat.Value, lng.Value);
     }
 
-    /// <summary>The message type of a WebSocket JSON message ("type", or "event"/"t").</summary>
+    // message type of a websocket JSON message
     public static string Type(JsonElement msg) => String(msg, "type", "event", "t") ?? "";
 
     /// <summary>Unwraps {"trip":{...}} if the server nests the trip.</summary>

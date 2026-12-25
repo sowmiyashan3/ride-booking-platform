@@ -2,10 +2,7 @@ using Microsoft.JSInterop;
 
 namespace UberLite.Blazor.Services;
 
-/// <summary>
-/// sessionStorage through JS interop. Per tab, so one tab can be a rider and another a driver,
-/// and a reload keeps you signed in (same choice as the JS and React apps).
-/// </summary>
+// sessionStorage via JS interop, per tab so rider and driver can be different users
 public sealed class BrowserStorage(IJSRuntime js)
 {
     public async ValueTask<string?> GetAsync(string key)

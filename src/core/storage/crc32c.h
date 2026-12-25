@@ -1,6 +1,4 @@
-// CRC32C (Castagnoli) checksum. Every trace block on disk carries one, so a torn
-// write or a flipped bit is detected on read instead of silently returning garbage.
-// Uses the SSE4.2 crc32 instruction when the CPU has it, else a lookup table.
+// CRC32C on every trace block to catch torn writes, uses SSE4.2 when available
 #pragma once
 
 #include <cstddef>

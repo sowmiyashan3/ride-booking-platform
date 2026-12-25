@@ -16,7 +16,7 @@ public sealed class UberLiteApi(AuthService auth, HttpClient http)
 
     public sealed record AppConfig(LatLng Center, int Zoom, bool HasRoadGraph);
 
-    /// <summary>GET /v1/app/config (public): map centre and features. Falls back to downtown Dallas.</summary>
+    // map centre and features from /v1/app/config, falls back to downtown Dallas
     public async Task<AppConfig> GetAppConfigAsync()
     {
         var fallback = new AppConfig(new LatLng(32.7767, -96.7970), 13, HasRoadGraph: true);
@@ -34,12 +34,12 @@ public sealed class UberLiteApi(AuthService auth, HttpClient http)
         catch (Exception e) when (e is HttpRequestException or JsonException) { return fallback; }
     }
 
-    /// <summary>GET /v1/route: the road route, or a straight line if the server has no road graph.</summary>
+    // road route from /v1/route, or a straight line if there is no road graph
     public async Task<Route> GetRouteAsync(LatLng from, LatLng to, CancellationToken ct = default)
     {
         try
         {
-            // /v1/route needs a token like every other /v1 call; 404 no_road_graph means "draw a straight line".
+            // /v1/route needs a token, 404 no_road_graph means draw a straight line
             using var res = await auth.SendAsync(() => new HttpRequestMessage(HttpMethod.Get, $"v1/route?from={from}&to={to}"), ct);
             if (res.IsSuccessStatusCode && Route.Parse(await res.Content.ReadFromJsonAsync<JsonElement>(ct)) is { } r)
                 return r;
@@ -67,10 +67,7 @@ public sealed class UberLiteApi(AuthService auth, HttpClient http)
             : Describe(res.StatusCode, code));
     }
 
-    /// <summary>
-    /// POST /v1/trips with an Idempotency-Key. Reuse the same key when retrying the same booking:
-    /// the server then returns the same trip (200 replay) instead of booking twice.
-    /// </summary>
+    // books a trip, reuse the same Idempotency-Key on retry so it never books twice
     public async Task<Result<TripInfo>> BookAsync(string quoteId, string idempotencyKey)
     {
         using var res = await auth.SendAsync(() =>

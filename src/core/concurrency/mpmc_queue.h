@@ -1,9 +1,4 @@
-// Bounded lock-free queue (Dmitry Vyukov's bounded MPMC design).
-//
-// Pillar 3 (concurrency control): producers and consumers coordinate only with
-// CAS on two cursors plus a per-cell sequence number. No mutex, no allocation
-// after construction. We use it as an MPSC queue: many WebSocket IO threads push
-// location pings, one shard thread pops them.
+// bounded lock-free queue (Vyukov), no mutex and no allocation after construction
 #pragma once
 
 #include <atomic>

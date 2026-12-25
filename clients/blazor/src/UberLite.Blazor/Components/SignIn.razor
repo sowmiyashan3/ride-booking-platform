@@ -1,7 +1,4 @@
-@*
-  The development sign-in: any numeric ID, a token from POST /v1/auth/dev-token.
-  The seed data has 100k riders and drivers, so IDs 1–100000 work.
-*@
+@* dev sign-in: any numeric ID works (seed data has 100k riders and drivers) *@
 <form @onsubmit="Submit" @onsubmit:preventDefault>
     <p class="hint">Sign in as any @Role ID (development login).</p>
     <div class="row">

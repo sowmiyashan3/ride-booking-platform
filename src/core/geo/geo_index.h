@@ -1,17 +1,4 @@
-// Sharded, in-memory geospatial index of drivers (the hot path).
-//
-// Data flow for one location ping:
-//   IO thread --try_push--> shard queue (lock-free) --> shard thread (single writer)
-//            --> validate (seq, speed) --> update cell map + driver position --> hooks
-//
-// Design choices:
-//   * Drivers are assigned to shards by index, so every ping of one driver is
-//     handled by the same thread, in order. That thread is the only writer of the
-//     driver's position -> no lock on the write path except the brief shard lock
-//     when the driver changes hexagon.
-//   * Readers (matching) take a shared lock per shard, per cell lookup.
-//   * Shard queues are bounded: if a shard falls behind we drop pings instead of
-//     growing memory forever (a newer ping arrives within a second anyway).
+// in-memory geo index, sharded by driver so each driver's pings are handled in order by one thread
 #pragma once
 
 #include <atomic>
@@ -53,8 +40,7 @@ struct GeoIndexConfig {
 
 class GeoIndex {
 public:
-    // Called on the shard thread after a ping was applied.
-    // cell_changed: the driver moved into a different hexagon with this ping.
+    // called on the shard thread after a ping, cell_changed means the driver entered a new hexagon
     using AppliedHook = std::function<void(uint32_t driver_idx, const LocationUpdate&, bool cell_changed)>;
 
     GeoIndex(DriverRegistry& reg, GeoIndexConfig cfg);
@@ -71,8 +57,7 @@ public:
     // Synchronous apply on the caller thread; for tests and recovery before start().
     void apply(const LocationUpdate& u);
 
-    // Idle drivers near (lat,lng), nearest first. Searches hex rings outward until
-    // `want` candidates are found (plus one extra ring, for accuracy) or max_k is hit.
+    // idle drivers near a point, nearest first, searching hex rings outward
     void nearby(double lat, double lng, int max_k, std::size_t want, std::pmr::vector<Candidate>& out) const;
 
     std::size_t queue_depth() const;
@@ -86,8 +71,7 @@ private:
         mutable std::shared_mutex mu;
         std::unordered_map<geo::Cell, std::vector<uint32_t>> cells;
         std::thread th;
-        // Sleep/wake (see run()): the shard thread sleeps on `signal` (a futex) when
-        // idle; producers only pay for a wake-up when `sleeping` is set.
+        // shard thread sleeps on a futex when idle, producers only wake it if it is asleep
         alignas(64) std::atomic<bool> sleeping{false};
         std::atomic<uint32_t> signal{0};
     };

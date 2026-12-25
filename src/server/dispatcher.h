@@ -1,32 +1,4 @@
-// Dispatcher: turns a REQUESTED trip into a MATCHED one, then drives the rest of
-// the trip lifecycle from driver events.
-//
-// Matching is EVENT-DRIVEN and runs on a pool of matcher threads:
-//
-//   (A) trip-side:   a new trip arrives      -> search nearest IDLE drivers -> offer
-//                    nobody free              -> park the trip in the WaitingIndex
-//   (B) driver-side: a driver becomes IDLE    -> look up the oldest waiting trip
-//                    (finished a trip,           nearby -> offer
-//                     declined, timed out,
-//                     came online, moved
-//                     into a new hexagon)
-//
-// No trip ever polls. Earlier versions re-searched every waiting trip every second
-// (112k wasted searches in an 80 s overload test). A slow safety-net sweep
-// (default every 30 s per trip) remains in case a wake-up was ever missed; the
-// metric safety_net_matches shows whether it was ever needed.
-//
-// Alternative: matching_mode = "batch". Trips are collected for batch_window_ms,
-// then ONE optimal assignment (Hungarian algorithm, core/matching/assignment.h)
-// minimises the total pickup distance across all of them. (A)/(B) above are off
-// in that mode; a timer drives everything.
-//
-// Claiming a driver is still one CAS (IDLE -> RESERVED): when several matcher
-// threads race for the same driver, exactly one wins.
-//
-// Ownership token: Driver::trip_id. Whoever successfully CASes it from <trip> to 0
-// is the one (and only one) allowed to release the driver. This makes
-// "rider cancels" vs "driver accepts" vs "offer times out" races safe.
+// dispatcher: event-driven matching on worker threads, a CAS reserves a driver, trip_id says who may release them
 #pragma once
 
 #include <drogon/utils/coroutine.h>
@@ -75,7 +47,7 @@ public:
     drogon::Task<CancelResult> cancel_by_rider(int64_t trip_id, int64_t rider_id);
 
     std::size_t pending_count() const;
-    // Appends a JSON array of trips still being matched: [trip_id, lat, lng, waiting(0/1), age_s].
+    // trips still being matched as [trip_id, lat, lng, waiting, age_s]
     void append_pending_json(std::string& out, std::size_t limit) const;
     std::size_t waiting_count() const { return waiting_.size(); }
     std::size_t queue_depth() const { return tasks_.size_approx(); }
@@ -130,8 +102,7 @@ private:
     // Helpers called with the trip's stripe lock held.
     bool try_nearby_drivers(Pending& p, std::unique_lock<std::mutex>& lk);
     void send_offer(Pending& p, uint32_t idx, double dist_m, double eta_s, std::unique_lock<std::mutex>& lk);  // unlocks lk
-    // Road travel time (s) from each candidate driver to the pickup; -1 = unreachable
-    // in max_pickup_s. Only meaningful when use_eta().
+    // drive time in seconds from each candidate to the pickup, -1 if unreachable
     bool use_eta() const;
     void etas_for(double plat, double plng, const Candidate* c, std::size_t n, std::vector<double>& out) const;
     double eta_one(uint32_t idx, double plat, double plng) const;
@@ -141,8 +112,7 @@ private:
     void schedule(int ms, std::function<void()> fn);
     void expire(int64_t trip_id, int64_t rider_id);
 
-    // Release driver from `trip_id` if we still own them. Returns true if we did.
-    // `notice` (if given) is sent to the driver BEFORE they become matchable again.
+    // release the driver if we still own them, notice is sent before they can be matched again
     bool release_driver(uint32_t idx, int64_t trip_id, const Json::Value* notice = nullptr);
 
     void send_driver(uint32_t idx, const Json::Value& msg);
@@ -154,13 +124,11 @@ private:
     BoundedMpmcQueue<MatchTask> tasks_;
     std::vector<std::thread> workers_;
     std::atomic<bool> running_{false};
-    // Bumped on every enqueue; idle workers sleep in signal_.wait() until it changes
-    // (a futex: zero CPU while idle, no syscall on enqueue when nobody is sleeping).
+    // bumped on every enqueue, idle workers sleep on it (futex, no CPU while idle)
     std::atomic<uint32_t> signal_{0};
     std::atomic<uint64_t> next_token_{1};
     std::atomic<bool> batch_busy_{false};  // at most one batch round at a time
-    // auto mode: zones currently in batch mode. Read on every new trip (lock-free load),
-    // replaced once per batch window by run_batch (copy-on-write).
+    // auto mode: zones currently using batch, read lock-free, replaced once per window
     std::atomic<std::shared_ptr<const std::unordered_set<geo::Cell>>> batch_zones_{
         std::make_shared<const std::unordered_set<geo::Cell>>()};
     bool batch_for_zone(geo::Cell zone) const;
@@ -174,9 +142,7 @@ public:
 
 std::string to_json_string(const Json::Value& v);
 
-// Runs a coroutine in the background. In Drogon an exception escaping a
-// fire-and-forget coroutine calls std::terminate(), so a database hiccup would
-// kill the whole server. Every background coroutine goes through here instead.
+// run a coroutine in the background and catch exceptions, otherwise Drogon calls std::terminate
 template <typename F>
 void spawn(const char* what, F f) {
     drogon::async_run([what, f = std::move(f)]() mutable -> drogon::Task<> {

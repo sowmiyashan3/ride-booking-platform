@@ -26,9 +26,7 @@ constexpr int kBuffers = 8;
 constexpr uint64_t kFsyncTag = UINT64_MAX;
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// Backends
-// ---------------------------------------------------------------------------
+// backends
 class BlockWriter {
 public:
     virtual ~BlockWriter() = default;
@@ -153,9 +151,7 @@ private:
 };
 #endif
 
-// ---------------------------------------------------------------------------
-// Archiver
-// ---------------------------------------------------------------------------
+// archiver
 namespace {
 struct AlignedBuffers {
     uint8_t* buf[kBuffers]{};

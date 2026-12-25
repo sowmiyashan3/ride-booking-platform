@@ -1,21 +1,4 @@
-// Per-zone choice between greedy and batch matching ("matching_mode": "auto").
-//
-// Batch matching only pays off where drivers are scarce (README: -34% pickup distance
-// with few drivers, -3% with plenty, always ~1-2 s extra wait). Real cities are both
-// at once: downtown at 6 pm is scarce, the suburbs are not. So each H3 zone decides
-// for itself, every batch window:
-//
-//   demand   = trips that needed a driver in the last window (new ones + any still
-//              unassigned). NOT "trips waiting": greedy hands every trip to SOME
-//              driver at once, even one 5 km away, so scarcity shows up as long
-//              pickups, not as a queue.
-//   pressure = demand / free drivers in the zone and its ring of neighbours
-//
-//   greedy -> batch   when demand >= min_waiting AND pressure >= enter_ratio
-//   batch  -> greedy  when demand == 0          OR  pressure <  exit_ratio
-//
-// Two thresholds (hysteresis) keep a zone from flipping every 2 s when it sits right
-// at the boundary.
+// auto mode: each zone switches between greedy and batch based on demand vs free drivers
 #pragma once
 
 #include <cstdint>

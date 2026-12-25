@@ -1,19 +1,4 @@
-// Builds the road graph used for travel-time matching from an OpenStreetMap extract.
-//
-//   ./build/build_road_graph dallas.osm.pbf data/roads.bin [--bbox min_lat,min_lng,max_lat,max_lng]
-//
-// Get an extract on your machine, e.g. Dallas from BBBike (download.bbbike.org/osm/bbbike/Dallas/)
-// or Texas from Geofabrik, then crop it with --bbox.
-//
-// What it does:
-//   1. keeps drivable ways (highway=motorway ... residential, service; not footways,
-//      private roads or roads under construction), with their one-way rules;
-//   2. keeps only nodes where roads meet, a way's ends, and a point every ~250 m on
-//      long roads, joining the segments in between (far fewer nodes to search);
-//   3. gives each edge a free-flow time = length / speed, speed from maxspeed if
-//      tagged, otherwise from the road class;
-//   4. keeps the largest strongly connected component, so every node can reach
-//      every other (no dead islands such as a gated parking lot).
+// builds data/roads.bin from an OpenStreetMap extract: ./build_road_graph city.osm.pbf data/roads.bin [--bbox ...]
 #include <osmium/handler.hpp>
 #include <osmium/handler/node_locations_for_ways.hpp>
 #include <osmium/index/map/flex_mem.hpp>

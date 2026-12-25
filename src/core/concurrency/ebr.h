@@ -1,14 +1,4 @@
-// Epoch-Based Reclamation (EBR).
-//
-// Pillar 3 + 7: lets readers use a shared, immutable snapshot (e.g. the surge
-// pricing table) with NO locks, while a writer swaps in a new snapshot and frees
-// the old one only once no reader can still be looking at it.
-//
-//   reader:  auto g = ebr.pin();  auto* snap = ptr.load();  ... use snap ...
-//   writer:  old = ptr.exchange(new_snap); ebr.retire(old); ebr.try_reclaim();
-//
-// Rule: an object retired at epoch r is freed only when every pinned thread has
-// an epoch > r. A thread that pinned at <= r may have read the old pointer.
+// epoch-based reclamation: readers use a snapshot without locks, old ones are freed once no reader can see them
 #pragma once
 
 #include <atomic>

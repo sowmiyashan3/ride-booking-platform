@@ -6,14 +6,7 @@ using UberLite.Core;
 
 namespace UberLite.Blazor.Services;
 
-/// <summary>
-/// Signing in and keeping the token fresh. The C# version of frontend/src/lib/auth.ts:
-/// - dev login (POST /v1/auth/dev-token), tokens kept in memory + sessionStorage;
-/// - refresh one minute before the 15-minute access token expires;
-/// - one shared refresh: refresh tokens work ONCE (the server treats reuse as theft and revokes
-///   the session), so two requests that both get a 401 must not both refresh;
-/// - SendAsync retries a request once after a 401.
-/// </summary>
+// sign in, keep the token fresh, and retry once on 401 (one shared refresh because refresh tokens are single use)
 public sealed class AuthService(HttpClient http, BrowserStorage storage) : IAsyncDisposable
 {
     private const string StorageKey = "ul.blazor.auth";
@@ -28,7 +21,7 @@ public sealed class AuthService(HttpClient http, BrowserStorage storage) : IAsyn
     public DateTimeOffset ExpiresAt { get; private set; }
     public bool SignedIn => AccessToken is not null;
 
-    /// <summary>Raised after sign-in, refresh and sign-out. Sockets reconnect with the new token.</summary>
+    // fires after sign in, refresh and sign out so sockets can reconnect
     public event Action? Changed;
 
     public Uri ApiBase => http.BaseAddress!;
@@ -81,10 +74,7 @@ public sealed class AuthService(HttpClient http, BrowserStorage storage) : IAsyn
         await ClearAsync();
     }
 
-    /// <summary>
-    /// Sends a request with the access token. On 401 it refreshes once and sends a fresh copy
-    /// (a request message can't be sent twice, hence the factory).
-    /// </summary>
+    // sends with the token, on 401 refreshes once and resends (factory because a request can't be sent twice)
     public async Task<HttpResponseMessage> SendAsync(Func<HttpRequestMessage> makeRequest, CancellationToken ct = default)
     {
         var res = await SendOnce(makeRequest, ct);
@@ -94,7 +84,7 @@ public sealed class AuthService(HttpClient http, BrowserStorage storage) : IAsyn
         return await SendOnce(makeRequest, ct);
     }
 
-    /// <summary>The WebSocket URL for a path: http→ws, https→wss, token as ?token= (no headers on a WS handshake).</summary>
+    // websocket url for a path, token goes in ?token= since ws handshakes can't send headers
     public Uri WebSocketUri(string path, Uri? otherNode = null)
     {
         var b = new UriBuilder(new Uri(otherNode ?? ApiBase, path));
@@ -160,7 +150,7 @@ public sealed class AuthService(HttpClient http, BrowserStorage storage) : IAsyn
         ScheduleRefresh();
     }
 
-    /// <summary>Refresh a minute before expiry (at least 5 s from now); retry every 15 s on network errors.</summary>
+    // refresh a minute before expiry, retry every 15 s if the network fails
     private void ScheduleRefresh()
     {
         _timerCts?.Cancel();

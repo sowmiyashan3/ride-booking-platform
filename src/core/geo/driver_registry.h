@@ -1,15 +1,4 @@
-// In-memory table of drivers.
-//
-// Each Driver lives at a fixed index for the process lifetime (no reallocation),
-// so any thread can hold a reference without locks.
-//
-// Concurrency rules:
-//   * state       : atomic; changed ONLY via compare-and-swap (try_transition).
-//                   IDLE -> RESERVED is how a matcher claims a driver. If two
-//                   matchers race, exactly one CAS wins: no double booking.
-//   * position    : written by exactly one shard thread, read by many threads
-//                   through a seqlock (readers retry if a write was in progress).
-//   * last_ping_* : owned by the shard thread (single writer, no atomics needed).
+// driver table at fixed indexes: state changes only by CAS, position written by one thread and read via seqlock
 #pragma once
 
 #include <atomic>
@@ -45,8 +34,7 @@ struct Driver {
 
     std::atomic<uint8_t> state{static_cast<uint8_t>(DriverState::Offline)};
     std::atomic<int64_t> trip_id{0};      // trip offered/assigned (0 = none)
-    // Step of the assigned trip (a ul::TripState value; kNoTripState = none). Sent to the
-    // driver on reconnect so the app resumes at the right step instead of guessing.
+    // current step of the driver's trip, sent on reconnect so the app resumes in the right place
     static constexpr uint8_t kNoTripState = 255;
     std::atomic<uint8_t> trip_state{kNoTripState};
     std::atomic<int64_t> rider_watch{0};  // rider who receives this driver's live location
@@ -69,7 +57,7 @@ struct Driver {
 
     void force_state(DriverState s) { state.store(static_cast<uint8_t>(s), std::memory_order_release); }
 
-    // --- seqlock: single writer ---
+    // seqlock: single writer
     void write_position(double lat, double lng, int64_t ts_ms) {
         uint32_t s = pos_seq_.load(std::memory_order_relaxed);
         pos_seq_.store(s + 1, std::memory_order_relaxed);  // odd = write in progress
@@ -80,7 +68,7 @@ struct Driver {
         pos_seq_.store(s + 2, std::memory_order_release);  // even = stable
     }
 
-    // --- seqlock: many readers, never block the writer ---
+    // seqlock: many readers, never block the writer
     Position read_position() const {
         Position p;
         for (;;) {

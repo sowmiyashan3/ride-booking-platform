@@ -1,21 +1,5 @@
 #!/usr/bin/env bash
-# TLS in front of uber-lite with nginx (HTTPS + secure WebSockets).
-#
-#   ./scripts/tls_proxy.sh start              # https://localhost:8443  ->  http://127.0.0.1:8080
-#   NODES="8080 8081 8082" ./scripts/tls_proxy.sh start   # one TLS port per node: 8443, 8444, 8445
-#   BENCH=1 ./scripts/tls_proxy.sh start      # + local tunnels for measuring TLS cost (see below)
-#   ./scripts/tls_proxy.sh stop
-#
-# Why a proxy: Ubuntu's Drogon/trantor packages are built without a TLS backend
-# (trantor::utils::tlsBackend() == "None"), and terminating TLS at a proxy or load
-# balancer is the usual production setup anyway. The app server then listens on a
-# private address only (config/config.proxied.json binds 127.0.0.1).
-#
-# BENCH=1 also starts client-side tunnels, because the simulator uses the same
-# TLS-less client library:
-#   sim -> :9443 (nginx opens TLS, verifies certs/ca.crt) -> :8443 (TLS ends) -> server
-#   sim -> :9080 (plain)                                  -> :8088 (plain)    -> server
-# Both paths cross two proxies, so their difference is the cost of TLS itself.
+# nginx in front of the server for HTTPS and wss (start / stop), needed because Ubuntu's Drogon has no TLS
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)

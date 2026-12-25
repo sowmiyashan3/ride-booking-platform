@@ -1,16 +1,4 @@
-// uberlite_sim: load generator that pretends to be thousands of drivers and riders.
-//
-//   ./uberlite_sim --drivers 5000 --riders 2000 --trip-rate 30 --duration 60
-//
-// Drivers: open a WebSocket each, send a binary GPS ping every second, accept
-//          most offers, then drive the trip: arrived -> start -> end.
-// Riders:  open a WebSocket each (to receive trip updates), and at Poisson-random
-//          times ask for a quote and book a trip with an Idempotency-Key. Some
-//          retry the booking (must return the same trip) and some cancel.
-//
-// Client-side measurements (what a user would feel):
-//   quote latency, booking latency, booking -> MATCHED push latency,
-//   plus correctness checks: double offers to a busy driver, idempotency.
+// load simulator: thousands of drivers and riders over the real protocol, reports latency and correctness
 #include <drogon/HttpClient.h>
 #include <drogon/WebSocketClient.h>
 #include <json/json.h>
@@ -65,8 +53,7 @@ struct Opts {
     int shard_res = 6;              // --shard-res (must match the servers' cluster.shard_resolution)
     std::string roads;              // --roads data/roads.bin: place people on streets, time pickups by road
     double pickup_time_scale = 1;   // --pickup-time-scale 0.25: a 4-minute drive takes 1 simulated minute
-    // --hotspot LAT,LNG,KM,SHARE: SHARE of all trips start within KM of that point (a busy
-    // downtown), while drivers are spread evenly: scarce there, plentiful elsewhere.
+    // --hotspot: part of the trips start near one point while drivers stay spread out
     double hot_lat = 0, hot_lng = 0, hot_km = 0, hot_share = 0;
     double radius_km = 8;
     int burst = 0;            // every burst_every_s, this many riders book at (almost) the same spot at once
@@ -74,8 +61,7 @@ struct Opts {
     double burst_radius_m = 150;
     int ramp_s = 0;  // 0 = auto
     std::string report = "sim_report.json";
-    // The simulator mints tokens itself with the server's secret, standing in for a
-    // login service. Must match "jwt_secret" in the server config (or UL_JWT_SECRET).
+    // the simulator signs its own tokens, so the secret must match the server's jwt_secret
     std::string jwt_secret = "change-me-dev-secret-0123456789abcdef";
     bool auth = true;
 };
@@ -99,10 +85,7 @@ struct Stats {
 Stats S;
 Opts O;
 
-// Cluster (--nodes host:port,host:port,...): the simulator routes like a smart client,
-// using the same shard map as the servers: drivers connect to the node that owns
-// their area, quotes/bookings go to the owner of the pickup, rider sockets are spread
-// over all nodes (pushes reach them through the servers' Redis relay).
+// with --nodes, route like a smart client using the same shard map as the servers
 struct Endpoint {
     std::string host;
     uint16_t port;
@@ -136,8 +119,7 @@ bool in_hotspot(double lat, double lng) {
     return O.hot_share > 0 && ul::geo::haversine_m(lat, lng, O.hot_lat, O.hot_lng) <= O.hot_km * 1000 * 1.05;
 }
 
-// A uniformly random point within max_km; with a road graph, moved onto the nearest
-// street corner (people stand on streets, not in canals).
+// random point within max_km, snapped to a street when there is a road graph
 void random_point(double clat, double clng, double max_km, double& lat, double& lng) {
     for (int attempt = 0; attempt < 20; ++attempt) {
         double r = max_km * 1000 * std::sqrt(urand(0, 1)), th = urand(0, 2 * M_PI);
@@ -166,9 +148,7 @@ bool parse_json(const std::string& s, Json::Value& out) {
     return r->parse(s.data(), s.data() + s.size(), &out, &errs);
 }
 
-// ---------------------------------------------------------------------------
-// Driver
-// ---------------------------------------------------------------------------
+// driver
 struct SimDriver : std::enable_shared_from_this<SimDriver> {
     enum Phase { Idle, Offered, ToPickup, AtPickup, OnTrip, Recovering };
     int64_t id;
@@ -177,8 +157,7 @@ struct SimDriver : std::enable_shared_from_this<SimDriver> {
     bool connected = false;
     double lat = 0, lng = 0, tlat = 0, tlng = 0, dlat = 0, dlng = 0;
     double speed = 5;  // m/s
-    // With a road graph the car drives along the road route (every bend), never in a
-    // straight line through buildings: `path` is the polyline still ahead of it.
+    // with a road graph the car follows the road route, path is what's left of it
     std::vector<ul::GeoPoint> path;
     std::size_t path_i = 0;
 
@@ -354,8 +333,7 @@ struct SimDriver : std::enable_shared_from_this<SimDriver> {
                 });
             }
         } else if (t == "error" && j.get("error", "").asString() == "invalid_transition" && phase != Recovering) {
-            // A duplicate or stale command (e.g. a timer from before a reconnect fired
-            // as well): the server already moved on. Keep following the trip.
+            // duplicate or stale command after a reconnect, the server already moved on, keep going
             S.stale_commands++;
         } else if (t == "error" && phase == Recovering && trip == trip_id) {
             // Older server without trip_state: probe the next step.
@@ -379,8 +357,7 @@ struct SimDriver : std::enable_shared_from_this<SimDriver> {
         } else if (t == "welcome") {
             std::string st = j.get("state", "").asString();
             if (st == "ON_TRIP" && j.isMember("trip_id")) {
-                // Server crashed and recovered our trip from the database: resume it at
-                // the step the server tells us.
+                // server restarted and recovered our trip, resume at the step it tells us
                 trip_id = j["trip_id"].asInt64();
                 int64_t trip = trip_id;
                 std::string ts = j.get("trip_state", "").asString();
@@ -460,9 +437,7 @@ struct SimDriver : std::enable_shared_from_this<SimDriver> {
     }
 };
 
-// ---------------------------------------------------------------------------
-// Riders
-// ---------------------------------------------------------------------------
+// riders
 struct RiderState {
     int64_t trip_id = 0;
     uint64_t booked_ns = 0;
@@ -713,8 +688,7 @@ int main(int argc, char** argv) {
         std::printf("road graph: %u nodes; pickups take road time x %.2f\n", g_roads.node_count(), O.pickup_time_scale);
     }
 
-    // Every simulated driver/rider is one socket = one file descriptor. Linux's
-    // default soft limit (1024) is too low: raise it to the hard limit.
+    // one socket per fake user, so raise the open file limit to the hard limit
     rlimit rl{};
     if (getrlimit(RLIMIT_NOFILE, &rl) == 0) {
         rl.rlim_cur = rl.rlim_max;
@@ -744,8 +718,7 @@ int main(int argc, char** argv) {
     for (uint32_t n = 0; n < g_nodes.size(); ++n)
         for (int i = 0; i < O.threads * 4; ++i) g_http[n].push_back(n == 0 ? http[static_cast<size_t>(i)] : make_http(pool.getNextLoop(), n));
 
-    // Riders connect first (so they never miss their MATCHED push). They reconnect
-    // if the server restarts.
+    // riders connect first so they never miss the MATCHED push
     std::vector<WebSocketClientPtr> rider_ws(static_cast<size_t>(O.riders) + 1);
     std::vector<char> rider_reconnect_pending(static_cast<size_t>(O.riders) + 1, 0);  // per rider, its own loop only
     std::function<void(int, trantor::EventLoop*)> connect_rider;
@@ -816,8 +789,7 @@ int main(int argc, char** argv) {
                 auto& c = http[rr++ % http.size()];
                 c->getLoop()->queueInLoop([c] { request_trip(c); });
             }
-            // Burst: a concert lets out. Many riders book at one spot in the same
-            // instant, so concurrent matchers compete for the same few drivers.
+            // burst: lots of riders book at one spot at the same time
             if (O.burst > 0 && std::chrono::steady_clock::now() >= next_burst) {
                 next_burst += std::chrono::milliseconds(static_cast<int>(O.burst_every_s * 1000));
                 double blat, blng;
@@ -861,8 +833,7 @@ int main(int argc, char** argv) {
         if (r == ReqResult::Ok) parse_json(std::string(resp->body()), server);
     }
 
-    // Reconcile: riders that were disconnected (e.g. server restart) may have missed
-    // their final push. A real app re-syncs on reconnect; we ask GET /v1/trips/{id}.
+    // riders that were disconnected may have missed the last push, so check GET /v1/trips/{id}
     size_t still_open = 0, reconciled = 0;
     {
         std::vector<std::pair<int64_t, int64_t>> open;

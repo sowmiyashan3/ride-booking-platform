@@ -37,10 +37,7 @@ bool GeoIndex::submit(const LocationUpdate& u) {
         metrics().pings_backpressure.fetch_add(1, std::memory_order_relaxed);
         return false;
     }
-    // Wake the shard only if it is asleep. Lost-wake-up guard (same idea as the
-    // matcher, DESIGN.md §7.3): we write the queue, fence, then read `sleeping`;
-    // the shard writes `sleeping`, fences, then re-reads the queue. With a full
-    // fence on both sides at least one of us sees the other's write.
+    // wake the shard only if it sleeps, write then fence then read on both sides so no wake-up is lost
     std::atomic_thread_fence(std::memory_order_seq_cst);
     if (s.sleeping.load(std::memory_order_relaxed)) {
         s.signal.fetch_add(1, std::memory_order_release);
@@ -58,9 +55,7 @@ void GeoIndex::run(int shard_id) {
             apply(u);
             continue;
         }
-        // Idle. 1) Spin briefly WITHOUT system calls (a ping usually arrives within
-        // microseconds under load). The first version called yield()/sleep() here:
-        // the flame graph showed those syscalls burning most of the server's CPU.
+        // idle: spin a little without syscalls first, yield/sleep here used to burn most of the CPU
         bool got = false;
         for (int i = 0; i < 256 && !got; ++i) {
 #if defined(__x86_64__)
@@ -129,8 +124,7 @@ void GeoIndex::apply(const LocationUpdate& u) {
         return;
     }
     if (u.kind == LocationUpdate::Ping) {
-        // Pillar 7: sequence numbers. A delayed/duplicated ping must never move a
-        // driver backwards in time.
+        // sequence numbers so a late or duplicate ping never moves a driver backwards
         if (u.seq <= d.last_ping_seq) {
             m.pings_stale.fetch_add(1, std::memory_order_relaxed);
             return;
@@ -190,8 +184,7 @@ void GeoIndex::nearby(double lat, double lng, int max_k, std::size_t want,
                 }
             }
         }
-        // The nearest driver can sit in ring k+1 (hexes are not circles), so
-        // after reaching `want` we scan exactly one more ring.
+        // the nearest driver can be in the next ring (hexes aren't circles), so scan one more
         if (enough) break;
         if (out.size() >= want) enough = true;
     }

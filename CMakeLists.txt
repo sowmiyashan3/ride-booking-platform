@@ -30,8 +30,7 @@ add_compile_options(-fno-omit-frame-pointer)
 
 find_package(Threads REQUIRED)
 find_package(OpenSSL REQUIRED)
-# Ubuntu's libh3-dev ships a broken CMake config (it references a missing
-# /usr/lib/bin/h3 binary), so we locate the library directly.
+# libh3-dev's cmake config is broken on Ubuntu, so find the library by hand
 find_path(H3_INCLUDE_DIR h3api.h PATH_SUFFIXES h3 REQUIRED)  # Ubuntu: /usr/include, upstream: include/h3
 find_library(H3_LIBRARY NAMES h3 REQUIRED)
 add_library(h3_lib INTERFACE)
@@ -46,9 +45,7 @@ if(PkgConfig_FOUND)
   pkg_check_modules(JSONCPP REQUIRED IMPORTED_TARGET jsoncpp)
 endif()
 
-# ---------------------------------------------------------------------------
-# ul_core: everything that does not need the web framework (unit-testable)
-# ---------------------------------------------------------------------------
+# ul_core: core library without the web framework, so it can be unit tested
 add_library(ul_core STATIC
   src/core/auth/jwt.cpp
   src/core/auth/revocation.cpp
@@ -83,7 +80,7 @@ target_link_libraries(trace_reader PRIVATE ul_core)
 add_executable(bench_core tools/bench_core.cpp)
 target_link_libraries(bench_core PRIVATE ul_core)
 
-# Optional: road graph builder (needs libosmium: apt install libosmium2-dev libprotozero-dev libbz2-dev libexpat1-dev)
+# optional road graph builder, needs libosmium (apt install libosmium2-dev libprotozero-dev libbz2-dev libexpat1-dev)
 find_path(OSMIUM_INCLUDE_DIR osmium/osm.hpp)
 find_package(BZip2 QUIET)
 find_package(EXPAT QUIET)
@@ -97,9 +94,7 @@ else()
   message(STATUS "libosmium not found: build_road_graph skipped (only needed to build data/roads.bin)")
 endif()
 
-# ---------------------------------------------------------------------------
-# Server + simulator (Drogon)
-# ---------------------------------------------------------------------------
+# server and simulator (Drogon)
 if(UL_BUILD_SERVER)
   find_package(Drogon CONFIG REQUIRED)
   add_executable(uberlite_server
@@ -122,9 +117,7 @@ if(UL_BUILD_SERVER)
   target_link_libraries(uberlite_sim PRIVATE ul_core Drogon::Drogon)
 endif()
 
-# ---------------------------------------------------------------------------
-# Tests
-# ---------------------------------------------------------------------------
+# tests
 if(UL_BUILD_TESTS)
   find_package(GTest REQUIRED)
   enable_testing()

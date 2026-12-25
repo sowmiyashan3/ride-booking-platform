@@ -1,11 +1,5 @@
 #!/usr/bin/env bash
-# greedy vs batch vs auto (per-zone) matching, on a city with one busy downtown.
-#
-#   ./scripts/compare_auto.sh
-#
-# HOT_SHARE of all trips start within HOT_KM of downtown, while drivers are spread
-# evenly: drivers are scarce downtown and plentiful elsewhere. "auto" should get
-# batch's shorter pickups downtown while keeping greedy's instant offers elsewhere.
+# greedy vs batch vs auto matching on a city with one busy downtown
 set -uo pipefail
 cd "$(dirname "$0")/.."
 source scripts/lib.sh

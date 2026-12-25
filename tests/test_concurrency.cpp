@@ -32,8 +32,7 @@ TEST(MpmcQueue, FullReturnsFalse) {
     EXPECT_FALSE(q.try_push(99));
 }
 
-// Many producers, one consumer: every item arrives exactly once, and each
-// producer's items arrive in the order it pushed them.
+// many producers, one consumer: every item arrives once and in order per producer
 TEST(MpmcQueue, MultiProducerExactlyOnceInOrder) {
     constexpr int kProducers = 8, kPerProducer = 50000;
     BoundedMpmcQueue<uint64_t> q(1024);
@@ -60,8 +59,7 @@ TEST(MpmcQueue, MultiProducerExactlyOnceInOrder) {
     for (int p = 0; p < kProducers; ++p) EXPECT_EQ(last[p], kPerProducer - 1);
 }
 
-// THE core invariant of the whole system: when many matchers race to reserve
-// the same driver, exactly one wins.
+// the core invariant: when many matchers race for one driver, exactly one wins
 TEST(DriverReservation, ExactlyOneWinnerPerRound) {
     Driver d;
     constexpr int kThreads = 8, kRounds = 20000;

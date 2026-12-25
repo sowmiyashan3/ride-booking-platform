@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Builds the C# apps and copies them to web/blazor/, where uberlite_server serves them
-# at http://localhost:8080/blazor/index.html. Run from anywhere.
+# builds the C# app and copies it to web/blazor/ (open http://localhost:8080/blazor/index.html)
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"

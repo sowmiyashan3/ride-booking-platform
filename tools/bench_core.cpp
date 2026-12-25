@@ -1,5 +1,4 @@
-// bench_core: microbenchmarks for the core data structures (no server needed).
-//   ./bench_core [drivers=10000]
+// microbenchmarks for the core data structures: ./bench_core [drivers]
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>

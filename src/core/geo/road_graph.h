@@ -1,24 +1,4 @@
-// Road network for travel-time (ETA) matching.
-//
-// Straight-line distance lies about how long a pickup takes: a driver 800 m away
-// across a river or a highway may need 6 minutes, while one 1.5 km away on the same
-// avenue needs 2. So matching can rank drivers by *driving time* instead.
-//
-// The graph is built offline from OpenStreetMap by tools/build_road_graph (which
-// needs libosmium) and loaded here from a compact binary file (no OSM library at
-// run time):
-//
-//   nodes   intersections (plus extra points on long roads), as float lat/lng
-//   edges   directed road segments in CSR form (offset[n+1], target[m]) with a
-//           free-flow travel time in deciseconds. One-way streets have one edge.
-//
-// Query: "how long would each of these drivers take to reach this pickup?" is ONE
-// Dijkstra search from the pickup over the REVERSED edges (driver -> pickup), bounded
-// by max_s, which stops as soon as every candidate's node is settled. One search
-// answers all 16 candidates at once.
-//
-// Thread safety: the graph is immutable after load; each thread keeps its own
-// scratch arrays (thread_local), so any number of matcher threads can query at once.
+// road graph from OpenStreetMap for drive-time matching, one reverse Dijkstra answers all 16 drivers
 #pragma once
 
 #include <cstdint>
@@ -35,7 +15,7 @@ struct GeoPoint {
 
 class RoadGraph {
 public:
-    // --- building (used by the tool and by tests) ---
+    // building (used by the tool and by tests)
     struct BuildEdge {
         uint32_t from, to;
         double seconds, meters;
@@ -44,7 +24,7 @@ public:
     static RoadGraph from_edges(std::vector<GeoPoint> nodes, const std::vector<BuildEdge>& edges);
     bool save(const std::string& path, std::string* err = nullptr) const;
 
-    // --- loading ---
+    // loading
     bool load(const std::string& path, std::string* err = nullptr);
     bool empty() const { return lat_.empty(); }
     uint32_t node_count() const { return static_cast<uint32_t>(lat_.size()); }
@@ -53,15 +33,11 @@ public:
     // Nearest node (within ~1 km), or UINT32_MAX. `dist_m` = how far the point is from it.
     uint32_t nearest_node(double lat, double lng, double* dist_m = nullptr) const;
 
-    // Driving time in seconds from each source to the target, or -1 if unreachable
-    // within max_s. Includes the short stretch from each point to its nearest node.
+    // drive time in seconds from each source to the target, -1 if not reachable within max_s
     void times_to(GeoPoint target, std::span<const GeoPoint> sources, double max_s, std::vector<double>& out) const;
     double time_between(GeoPoint from, GeoPoint to, double max_s = 3600) const;
 
-    // The fastest route itself: a polyline that follows the streets (every bend,
-    // from the OSM geometry), so a drawn route or a simulated car never cuts through
-    // buildings. `points` starts at the road node nearest `from` and ends at the one
-    // nearest `to` (snapped_from / snapped_to).
+    // fastest route as a line that follows the streets
     struct Route {
         bool found = false;
         double seconds = 0, meters = 0;

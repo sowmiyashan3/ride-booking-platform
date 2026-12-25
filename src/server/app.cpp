@@ -98,7 +98,7 @@ ServerConfig ServerConfig::from_json(const Json::Value& j) {
     return c;
 }
 
-// ---------------------------------------------------------------------------
+// -
 void ConnMap::set(int64_t key, const drogon::WebSocketConnectionPtr& c) {
     auto& s = stripe(key);
     std::lock_guard<std::mutex> lk(s.mu);
@@ -127,7 +127,7 @@ std::size_t ConnMap::size() const {
     return n;
 }
 
-// ---------------------------------------------------------------------------
+// -
 App::App(const ServerConfig& c)
     : cfg(c),
       drivers(c.max_drivers),
@@ -152,8 +152,7 @@ App::App(const ServerConfig& c)
     geo.set_applied_hook([this](uint32_t idx, const LocationUpdate& u, bool cell_changed) {
         Driver& d = drivers.at(idx);
         if (archiver) archiver->push({d.id, u.ts_ms, u.lat, u.lng});
-        // An idle driver who just entered a new hexagon may now be close to a waiting
-        // trip: tell the dispatcher (cheap no-op when nobody is waiting).
+        // idle driver entered a new hexagon, tell the dispatcher in case a trip is waiting nearby
         if (cell_changed && d.get_state() == DriverState::Idle && dispatcher->waiting_count() > 0)
             dispatcher->driver_available(idx);
         if (int64_t rider = d.rider_watch.load(std::memory_order_acquire)) {  // live "where is my car" feed
@@ -242,8 +241,7 @@ void App::on_started() {
 }
 
 void App::begin_shutdown() {
-    // The Redis flush thread uses Drogon's Redis client; it must stop while
-    // that client still exists (found by AddressSanitizer: use-after-destroy).
+    // stop the Redis flush thread before Drogon's Redis client is destroyed (found by ASan)
     ready = false;
     stop_background();
     dispatcher->stop_workers();

@@ -27,7 +27,7 @@ let pickup = null, dropoff = null, pickupM = null, dropM = null, carM = null;
 let quote = null, trip = null, ws = null, mode = "signin", lastCarRoute = 0, tripRoute = null;
 const view = $("#view");
 
-// ---- screens --------------------------------------------------------------------
+// screens
 function render(extra = "") {
   $("#who").innerHTML = session.token ? `Rider #${session.id} · <a href="#" id="out">Sign out</a>` : "Book a ride on a real street map";
   $("#out")?.addEventListener("click", (e) => { e.preventDefault(); reset(); signOut(); ws?.close(); mode = "signin"; render(); });
@@ -83,7 +83,7 @@ function reset() {
   line.clear();
 }
 
-// ---- choosing places ----------------------------------------------------------------
+// choosing places
 map.on("click", async (e) => {
   const p = [e.latlng.lat, e.latlng.lng];
   if (mode === "pickup") {
@@ -109,7 +109,7 @@ async function price() {
   } catch (e) { quote = null; mode = "dropoff"; dropM?.remove(); dropoff = null; line.clear(); render(`<p class="msg error">${esc(e.message)}</p>`); }
 }
 
-// ---- booking --------------------------------------------------------------------------
+// booking
 async function book() {
   try {
     const t = await api("/v1/trips", { method: "POST", body: { quote_id: quote.quote_id }, headers: { "Idempotency-Key": crypto.randomUUID() } });
@@ -123,7 +123,7 @@ async function cancel() {
   catch (e) { render(`<p class="msg error">${esc(e.message)}</p>`); }
 }
 
-// ---- live updates over the rider WebSocket --------------------------------------------
+// live updates over the rider WebSocket
 function connect() {
   ws?.close();
   ws = new WebSocket(wsUrl("/ws/rider"));
@@ -170,7 +170,7 @@ async function carRoute(at) {
   if (eta) eta.firstChild.nodeValue = fmt.min(r.seconds);
 }
 
-// ---- start ----------------------------------------------------------------------------
+// start
 if (session.token && session.role === "rider") { connect(); mode = "pickup"; }
 render();
 </script>

@@ -1,15 +1,4 @@
-// Driver WebSocket: ws://host:8080/ws/driver?token=<driver JWT>
-//   (with auth disabled: ws://host:8080/ws/driver?driver_id=42)
-//
-// Client -> server
-//   BINARY (32 bytes, little-endian)  location ping: u64 seq | f64 lat | f64 lng | i64 ts_ms
-//       A fixed binary layout is parsed with one memcpy: no JSON parsing, no
-//       allocation on the hottest path (thousands of pings per second).
-//   TEXT {"type":"accept"|"decline", "trip_id":N}
-//   TEXT {"type":"arrived"|"start"|"end"|"cancel", "trip_id":N}
-//
-// Server -> client (TEXT JSON): welcome (with trip_id + trip_state when on a trip), offer, offer_expired, offer_cancelled,
-//   trip_assigned, ack, trip_completed, trip_cancelled, error
+// driver websocket: 32-byte binary pings in, JSON commands and offers both ways
 #include <drogon/WebSocketController.h>
 #include <trantor/utils/Logger.h>
 
@@ -31,8 +20,7 @@ public:
     void handleNewConnection(const HttpRequestPtr& req, const WebSocketConnectionPtr& conn) override {
         auto& app = App::get();
         if (!app.ready.load()) {
-            // Still recovering: the driver's state (maybe ON_TRIP) isn't restored yet,
-            // so any "welcome" we sent now could be wrong. Ask the client to retry.
+            // still recovering, the driver's state may be wrong, so ask the client to retry
             conn->shutdown(CloseCode::kEndpointGone, "server recovering, retry");
             return;
         }
@@ -72,9 +60,7 @@ public:
 
         uint32_t i = *idx;
         if (app.cluster.enabled() && d.trip_id.load() == 0) {
-            // Cluster: is this driver in the middle of a trip that ANOTHER node owns
-            // (e.g. they reconnected to the wrong node after a crash)? Then send them
-            // there. Until we know, they stay OFFLINE here, so nobody can match them.
+            // if the driver's active trip belongs to another node, hand them over there
             spawn("driver connect", [conn, i, driver_id]() -> drogon::Task<> {
                 auto& a = App::get();
                 auto node = co_await a.repo->driver_active_trip_node(driver_id);
@@ -110,8 +96,7 @@ public:
         w["state"] = std::string(to_string(d.get_state()));
         if (int64_t t = d.trip_id.load()) {
             w["trip_id"] = static_cast<Json::Int64>(t);
-            // Tell a reconnecting driver exactly where their trip is (e.g. after a
-            // server restart), so the app resumes instead of guessing.
+            // tell a reconnecting driver where their trip is so the app resumes instead of guessing
             uint8_t ts = d.trip_state.load();
             if (ts != Driver::kNoTripState) w["trip_state"] = std::string(to_string(static_cast<TripState>(ts)));
         }

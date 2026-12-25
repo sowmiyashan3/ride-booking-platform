@@ -1,5 +1,4 @@
-/* React version of the rider and driver apps (same look as web/app/app.css): the map is
-   the interface, and one floating panel carries the steps. Street map: CARTO Voyager. */
+/* React apps, same look as web/app/app.css */
 @import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap");
 
 :root {

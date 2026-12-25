@@ -1,8 +1,4 @@
-// Geospatial helpers: haversine distance and thin wrappers over Uber's H3 library.
-//
-// H3 divides the Earth into hexagons. Resolution 9 hexes are ~0.1 km^2 (edge ~174 m),
-// good for "which drivers are near this pickup". Resolution 7 hexes (~5 km^2) are
-// used for surge pricing zones.
+// haversine distance and small wrappers over Uber's H3 hexagons
 #pragma once
 
 #include <h3api.h>

@@ -1,15 +1,5 @@
 #!/usr/bin/env bash
-# CPU profile under load: where does the server's CPU time go?
-#
-#   ./scripts/flamegraph.sh                       # 10,000 drivers x 10 Hz = 100k pings/s
-#   DRIVERS=5000 PING_HZ=2 ./scripts/flamegraph.sh
-#   CALLGRAPH=dwarf ./scripts/flamegraph.sh       # deeper stacks through libraries (big file)
-#
-# Output (results/flame-<timestamp>/):
-#   flame.svg        open in a browser: the wider a bar, the more CPU that code path uses
-#   by_thread.txt    CPU split by thread (ul-shard-*, ul-match-*, Drogon IO threads, ...)
-#   by_component.txt CPU split by component (kernel network, Drogon, our code, libc, ...)
-#   top_functions.txt hottest individual functions
+# CPU flame graph under load, output in results/flame-<time>/ (DRIVERS=5000 PING_HZ=2 to change load)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 source scripts/lib.sh
@@ -26,8 +16,7 @@ OUT="results/flame-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$OUT"
 ulimit -n 1048576 2>/dev/null || ulimit -n 65536 2>/dev/null || true
 
-# Ubuntu's /usr/bin/perf is a wrapper that refuses to run if no linux-tools package
-# matches the exact running kernel; the real binaries still work, so fall back to them.
+# Ubuntu's perf wrapper refuses to run if linux-tools doesn't match the kernel, so use the real binary
 PERF=""
 for cand in "$(command -v perf)" /usr/lib/linux-tools/*/perf; do
   [[ -n "$cand" && -x "$cand" ]] && "$cand" --version >/dev/null 2>&1 && { PERF=$cand; break; }

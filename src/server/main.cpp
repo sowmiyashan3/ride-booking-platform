@@ -1,5 +1,4 @@
-// Distributed Real-Time Ride-Booking Platform: server entry point.
-//   ./uberlite_server [config/config.json]
+// server entry point: ./uberlite_server [config/config.json]
 #include <drogon/drogon.h>
 #include <sys/resource.h>
 
@@ -19,8 +18,7 @@ int main(int argc, char** argv) {
     }
 
     drogon::app().loadConfigFile(cfg_path);
-    // Refuse to start if a listener asks for HTTPS but this Drogon build has no TLS
-    // backend: Drogon would otherwise log an error and serve PLAIN HTTP on that port.
+    // don't start if a listener wants HTTPS but Drogon has no TLS, it would serve plain HTTP instead
     {
         Json::Value root;
         std::ifstream in(cfg_path);

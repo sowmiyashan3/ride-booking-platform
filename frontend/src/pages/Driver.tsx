@@ -1,8 +1,4 @@
-// Driver app. This page IS the driver's phone: it opens the same /ws/driver socket as
-// the real apps and the simulator, sends a 32-byte binary GPS ping every second, answers
-// offers with the same JSON commands, and drives along real road routes.
-//
-// Screens: place -> ready -> idle -> offer -> topickup -> waiting -> ontrip -> idle
+// driver app, acts like a real phone: same /ws/driver socket, 32-byte pings, same JSON commands
 import { useEffect, useRef, useState } from "react";
 import { Auth, useSession } from "../lib/auth";
 import { encodePing, fetchRoute, fmt, PathMover, type LatLng, type Route } from "../lib/geo";
@@ -63,9 +59,7 @@ export default function Driver() {
   const ws = useRef<WebSocket | null>(null);
   const seq = useRef(0);
 
-  // ---- driving ------------------------------------------------------------------------
-  // Drives the road route. Base speed = the route's own average speed (so it takes as
-  // long as it really would), times the 1x/4x/10x speed-up.
+  // drive the road route at its real average speed times the 1x/4x/10x speed-up
   async function driveTo(from: LatLng, target: LatLng, show: boolean) {
     const r = await fetchRoute(auth, from, target);
     const base = Math.min(r.meters / Math.max(1, r.seconds), 20);
@@ -112,7 +106,7 @@ export default function Driver() {
     }
   });
 
-  // ---- the driver WebSocket ---------------------------------------------------------------
+  // driver websocket
   const send = (m: object) => {
     if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(JSON.stringify(m));
   };
@@ -232,7 +226,7 @@ export default function Driver() {
     setStep("place");
   }
 
-  // ---- screens -------------------------------------------------------------------------
+  // screens
   const eta = (
     <div className="big" id="eta">
       {progress.done ? "0" : fmt.min(progress.eta)}

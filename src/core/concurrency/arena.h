@@ -1,9 +1,4 @@
-// Bump-pointer arena allocator.
-//
-// Pillar 1 (memory management): matching a trip needs scratch memory (candidate
-// lists). Instead of malloc/free per request, each worker thread owns an arena:
-// allocation is a pointer bump, and reset() frees everything at once.
-// It plugs into std::pmr containers, e.g. std::pmr::vector<Candidate>(&arena).
+// bump-pointer arena for per-request scratch memory, reset() frees it all at once
 #pragma once
 
 #include <cstddef>

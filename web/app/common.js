@@ -1,11 +1,6 @@
-// Shared by the rider and driver apps: sign-in tokens, API calls, the real street
-// map, road routes, and moving a marker smoothly along a route.
+// shared by the rider and driver apps: tokens, API calls, map, routes
 
-// ---- sign-in -----------------------------------------------------------------
-// Development login: POST /v1/auth/dev-token gives an access token (15 min) and a
-// refresh token. The access token is kept in memory and in this tab's
-// sessionStorage (so a reload keeps you signed in, and a rider tab and a driver tab
-// don't share an identity). It is refreshed a minute before it expires.
+// sign-in: dev token kept in this tab's sessionStorage and refreshed a minute before it expires
 const KEY = "ul-session-" + location.pathname;
 export const session = JSON.parse(sessionStorage.getItem(KEY) || "null") || {};
 let refreshTimer = null;
@@ -56,7 +51,7 @@ export function signOut() {
 }
 if (session.token) save({});  // after a reload: re-arm the refresh timer
 
-// ---- API ---------------------------------------------------------------------
+// API
 export async function api(path, { method = "GET", body, headers = {} } = {}, retried = false) {
   const r = await fetch(path, {
     method,
@@ -89,8 +84,7 @@ export function wsUrl(path) {
   return `${proto}//${location.host}${path}?token=${encodeURIComponent(session.token)}`;
 }
 
-// ---- the map ---------------------------------------------------------------------
-// Real street map tiles (OpenStreetMap data, CARTO style). Needs internet.
+// map tiles (OpenStreetMap data, CARTO style)
 export async function makeMap() {
   const cfg = await fetch("/v1/app/config").then((r) => r.json());
   const map = L.map("map", { zoomControl: false }).setView(cfg.center, 14);
@@ -108,9 +102,7 @@ export const icons = {
   car: (me = false) => L.divIcon({ className: "", html: `<div class="carm${me ? " me" : ""}"></div>`, iconSize: [22, 22], iconAnchor: [11, 11] }),
 };
 
-// ---- road routes -------------------------------------------------------------------
-// GET /v1/route returns the fastest route as a line that follows the streets. If
-// the server has no road graph, fall back to a dashed straight line (and say so).
+// road routes from /v1/route, dashed straight line if the server has no road graph
 export async function route(from, to) {
   try {
     const r = await api(`/v1/route?from=${from[0]},${from[1]}&to=${to[0]},${to[1]}`);
@@ -170,7 +162,7 @@ export function glide(marker, to, ms = 950) {
   marker._glide = requestAnimationFrame(tick);
 }
 
-// ---- formatting ----------------------------------------------------------------------
+// formatting
 export const fmt = {
   money: (cents) => "$" + (cents / 100).toFixed(2),
   min: (s) => Math.max(1, Math.round(s / 60)),

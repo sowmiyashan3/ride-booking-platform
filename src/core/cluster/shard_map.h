@@ -1,17 +1,4 @@
-// Which server owns which part of the city.
-//
-// The map is cut into H3 hexagons at `resolution` (6: ~36 km², edge ~3.7 km). Every
-// hexagon belongs to exactly one node, chosen by rendezvous ("highest random weight")
-// hashing: each node scores the cell with a hash of (cell, node) and the highest
-// score wins.
-//
-//   * Every server computes the same answer with no coordination (pure function of
-//     the cell and the node list), and so can a client.
-//   * Adding a node moves only the cells that the new node now wins: about 1/N of
-//     them. Plain "hash mod N" would reshuffle almost everything.
-//
-// The shard resolution must be coarser than (or equal to) the matching zones (res 7)
-// and surge zones, so a zone never straddles two servers.
+// which server owns each H3 cell, rendezvous hashing so adding a node only moves ~1/N of the cells
 #pragma once
 
 #include <cstdint>

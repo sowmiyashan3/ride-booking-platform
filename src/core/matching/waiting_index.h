@@ -1,17 +1,4 @@
-// Index of trips that are waiting for a driver, grouped by area.
-//
-// Event-driven matching needs to answer one question fast:
-//   "A driver just became free at (lat, lng). Which nearby trip has waited longest?"
-//
-// Trips are grouped by H3 resolution-7 zone (~5 km² hexagons). Inside a zone they
-// are kept sorted by (created_ms, trip_id), oldest first. A lookup checks the
-// driver's zone plus enough rings of neighbouring zones to cover the search radius,
-// and returns the oldest trips within range.
-//
-// Concurrency: zones are spread over 64 striped mutexes. erase() is the CLAIM
-// operation: when several threads try to take the same trip, exactly one erase()
-// returns true. The index is only a hint; the authoritative "is this trip
-// waiting?" flag lives in the dispatcher's Pending record.
+// waiting trips by zone, oldest first, erase() is the claim so only one thread gets a trip
 #pragma once
 
 #include <algorithm>
@@ -37,8 +24,7 @@ struct WaitingEntry {
 
 class WaitingIndex {
 public:
-    // max_radius_m: the largest pickup distance we will ever search (decides how
-    // many rings of neighbouring zones a lookup must visit).
+    // largest pickup distance we ever search, decides how many rings a lookup visits
     explicit WaitingIndex(int resolution = 7, double max_radius_m = 4000, std::size_t scan_per_zone = 64)
         : res_(resolution), scan_per_zone_(scan_per_zone) {
         double edge_km = 1.4;

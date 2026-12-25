@@ -10,3 +10,4 @@ compile_commands.json
 uploads/
 certs/
 web/blazor/
+__pycache__/

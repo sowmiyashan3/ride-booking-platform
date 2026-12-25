@@ -1,5 +1,4 @@
-// Fare calculation. All money is integer cents: never use floating point for money
-// (0.1 + 0.2 != 0.3). Surge is an integer "x100" multiplier: 150 means 1.5x.
+// money is integer cents, surge is x100 (150 = 1.5x)
 #pragma once
 
 #include <algorithm>

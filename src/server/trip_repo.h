@@ -1,5 +1,4 @@
-// All PostgreSQL access. Every method is a C++20 coroutine: the calling thread is
-// never blocked while Postgres works; Drogon resumes us when the result arrives.
+// all Postgres access, every method is a coroutine so no thread blocks on the DB
 #pragma once
 
 #include <drogon/orm/DbClient.h>
@@ -53,9 +52,7 @@ public:
     drogon::Task<CreateResult> create_trip(const std::string& quote_id, int64_t rider_id, const std::string& idem_key,
                                            int node_id = 0);
 
-    // Optimistic transition: succeeds only if the trip is still in `from`
-    // (and, if require_driver != 0, assigned to that driver). Also appends the
-    // trip_events audit row in the same statement.
+    // optimistic transition, only works if the trip is still in from, writes the audit row in the same statement
     drogon::Task<TransitionResult> transition(int64_t trip_id, TripState from, TripState to, Actor actor,
                                               int64_t set_driver = 0, int64_t require_driver = 0,
                                               std::string payload = "{}");

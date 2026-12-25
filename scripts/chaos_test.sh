@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# Crash test: kill -9 the server in the middle of a load run, restart it, and
-# verify that no trip was corrupted, lost or double-booked.
-#
-#   ./scripts/chaos_test.sh            # defaults: 2000 drivers, kill at t=25s
-#   DRIVERS=5000 KILL_AT=30 ./scripts/chaos_test.sh
+# crash test: kill -9 the server mid-run, restart, check nothing was lost or double booked (DRIVERS=5000 KILL_AT=30 to change)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 

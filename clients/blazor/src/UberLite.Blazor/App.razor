@@ -1,11 +1,7 @@
 ﻿@implements IDisposable
 @inject NavigationManager Nav
 
-@*
-  Hash routes (#/rider, #/driver), like the React build: the C++ server serves one index.html
-  from web/blazor/ and needs no fallback rule for deep links. Blazor's built-in Router matches
-  paths, not fragments, so this tiny switch replaces it.
-*@
+@* hash routes (#/rider, #/driver) so the server only serves one index.html *@
 @switch (_route)
 {
     case "rider":

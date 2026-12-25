@@ -1,8 +1,4 @@
-// Rider app: choose pickup and destination on the map, see the road route and the
-// price, request a ride, then watch the car come along the streets.
-//
-// Screens follow the trip's life on the server:
-//   pickup -> dropoff -> review -> requested -> matched -> arrived -> onride -> done
+// rider app: pick pickup and destination, see route and price, request, watch the car come
 import { useEffect, useRef, useState } from "react";
 import { ApiError, Auth, useSession } from "../lib/auth";
 import { fetchRoute, fmt, type LatLng, type Route } from "../lib/geo";
@@ -63,7 +59,7 @@ export default function Rider() {
     setStep("pickup");
   };
 
-  // ---- choosing places -------------------------------------------------------------
+  // choosing places
   useMapClick(map, (p) => {
     if (!session.token) return;
     if (step === "pickup") {
@@ -131,8 +127,7 @@ export default function Rider() {
     }
   }
 
-  // ---- live updates -----------------------------------------------------------------
-  // Route from the car to where it's heading next, which also gives the live ETA.
+  // live updates, route from the car to its next stop also gives the ETA
   async function carRoute(at: LatLng, state: TripState) {
     lastCarRoute.current = Date.now();
     const target = state === "IN_PROGRESS" ? dropoff : pickup;
@@ -183,8 +178,7 @@ export default function Rider() {
     setTrip(next);
   }
 
-  // One rider WebSocket while signed in. It reconnects after a drop, and after every
-  // token refresh (the effect depends on the token, so React re-runs it).
+  // one rider websocket while signed in, reconnects after drops and token refreshes
   const handler = useLatest(onMessage);
   const [reconnects, setReconnects] = useState(0);
   useEffect(() => {
@@ -203,7 +197,7 @@ export default function Rider() {
     };
   }, [session.token, reconnects, handler]);
 
-  // ---- screens -------------------------------------------------------------------------
+  // screens
   const places = (
     <ul className="places">
       <li>

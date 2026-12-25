@@ -167,8 +167,7 @@
         return s;
     }
 
-    // ---- online / offline, pings, driving -------------------------------------
-
+    // online / offline, pings, driving
     private async Task GoOnlineAsync()
     {
         if (_car is null || _socket is null) return;
@@ -185,7 +184,7 @@
         if (_socket is not null) await _socket.StopAsync();
     }
 
-    /// <summary>Two loops: one GPS ping per second (the protocol rate), and the car moving 4 times a second.</summary>
+    // two loops: one GPS ping per second and the car moving 4 times a second
     private void StartLoops()
     {
         if (_loopsCts is not null) return;
@@ -260,7 +259,7 @@
         _error = null;
         if (!_online)
         {
-            // Offline: place the car anywhere. Online, a jump would look like GPS spoofing, so we drive there.
+            // offline you can place the car anywhere, online a jump looks like spoofing so we drive there
             _car = at;
             _mover = null;
             await _map!.SetMarkerAsync("me", at, "me");
@@ -272,8 +271,7 @@
         await InvokeAsync(StateHasChanged);
     }
 
-    // ---- protocol messages ----------------------------------------------------
-
+    // protocol messages
     private async Task OnSocketMessageAsync(string text)
     {
         JsonElement msg;
@@ -331,8 +329,7 @@
                 break;
 
             case "error":
-                // {"type":"error","error":"invalid_transition"|"not_on_this_trip",...}. Usually a duplicate
-                // command after a reconnect: the state machine rejected it, so ask the server where we are.
+                // server rejected a command (usually a duplicate after reconnect), so ask where we are
                 await SyncTripAsync();
                 break;
 
@@ -356,10 +353,7 @@
         StateHasChanged();
     }
 
-    /// <summary>
-    /// After a reconnect (or a server restart) the welcome says which trip we're on and at which STEP.
-    /// Resume exactly there instead of guessing; guessing once left a trip stuck (DESIGN §7.4, bug 3).
-    /// </summary>
+    // after a reconnect, resume at the step the welcome message gives instead of guessing
     private async Task ResumeAsync(JsonElement welcome)
     {
         var tripId = Json.Long(welcome, "trip_id");
@@ -398,8 +392,7 @@
         foreach (var key in new[] { "pickup", "dropoff", "route" }) await _map!.RemoveMarkerAsync(key);
     }
 
-    // ---- driver actions -------------------------------------------------------
-
+    // driver actions
     private async Task AcceptAsync()
     {
         if (_offer is not { } o || _socket is null) return;
@@ -430,7 +423,7 @@
         await _map!.RemoveMarkerAsync("pickup");
     }
 
-    /// <summary>arrived / start / end. Updated on screen at once, then checked against the server.</summary>
+    // arrived / start / end: show it right away, then check with the server
     private async Task SendStepAsync(string command)
     {
         if (_trip is not { } trip || _socket is null) return;
@@ -459,7 +452,7 @@
         _ = Task.Delay(1500).ContinueWith(_ => InvokeAsync(SyncTripAsync));
     }
 
-    /// <summary>Asks the server for the trip's real state, in case a message was lost or a command rejected.</summary>
+    // ask the server for the trip's real state in case a message was lost
     private async Task SyncTripAsync()
     {
         if (_trip is not { } trip) return;
@@ -489,8 +482,7 @@
         return Math.Clamp(left / o.TtlSeconds, 0, 1);
     }
 
-    // ---- session --------------------------------------------------------------
-
+    // session
     private void OnAuthChanged()
     {
         _ = InvokeAsync(async () =>

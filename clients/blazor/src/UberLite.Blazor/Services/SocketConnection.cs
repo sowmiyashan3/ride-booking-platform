@@ -3,12 +3,7 @@ using System.Text;
 
 namespace UberLite.Blazor.Services;
 
-/// <summary>
-/// A WebSocket that stays connected: reconnects with backoff (the server refuses drivers while it
-/// recovers from a crash, and closes sockets whose token was revoked or expired), and builds a
-/// fresh URL each time, so a refreshed token is picked up automatically.
-/// ClientWebSocket runs on the browser's own WebSocket in Blazor WebAssembly.
-/// </summary>
+// websocket that reconnects with backoff and a fresh token every time
 public sealed class SocketConnection : IAsyncDisposable
 {
     private readonly Func<Uri> _makeUri;
@@ -42,7 +37,7 @@ public sealed class SocketConnection : IAsyncDisposable
         await CloseCurrent("client stopping");
     }
 
-    /// <summary>Drops the current connection; the loop reconnects at once (e.g. with a new token).</summary>
+    // drops the connection so the loop reconnects right away (e.g. new token)
     public Task ReconnectAsync() => CloseCurrent("reconnecting");
 
     /// <summary>For a cluster handoff: reconnect to another node.</summary>

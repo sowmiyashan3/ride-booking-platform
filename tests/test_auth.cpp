@@ -132,8 +132,7 @@ TEST(Jwt, SignedButInvalidClaims) {
                      kSecret, kNow).error, VerifyError::Malformed);
 }
 
-// ---- jti and revocation ------------------------------------------------------
-
+// jti and revocation
 #include "core/auth/revocation.h"
 
 TEST(Auth, EveryTokenGetsAUniqueJti) {

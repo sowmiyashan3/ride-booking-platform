@@ -1,12 +1,7 @@
-// Browser end-to-end test: a rider (one browser tab) books a ride, a driver (another tab)
-// accepts, drives the road route to the pickup and the destination, and ends it.
-// The pickup/destination points are in Utrecht (data/roads-utrecht.bin); change them for Dallas.
-// End-to-end: a real browser rider books a ride, a real browser driver takes it.
+// browser end-to-end test: a rider books in one tab and a driver drives it in another
 import puppeteer from "puppeteer-core";
 import fs from "fs";
-// Usage: (cd tests/browser && npm install puppeteer-core@23) then, with a server running and a road graph loaded:
-//   node tests/browser/e2e.mjs        (CHROME=/path/to/chrome, BASE=http://localhost:8080; ROADS_JSON draws an offline basemap)
-//   APP=react node tests/browser/e2e.mjs   runs the same ride against the React apps (/react/#/rider, /react/#/driver)
+// usage: npm install puppeteer-core@23 in tests/browser, then node tests/browser/e2e.mjs (APP=react for React)
 const BASE = process.env.BASE || "http://localhost:8080";
 const roads = process.env.ROADS_JSON ? JSON.parse(fs.readFileSync(process.env.ROADS_JSON)) : [];
 const OUT = process.env.OUT || ".";
@@ -23,7 +18,7 @@ async function open(path) {
   p.on("console", (m) => m.type() === "error" && !/ERR_FAILED|net::/.test(m.text()) && errors.push(path + ": " + m.text()));
   await p.goto(BASE + path, { waitUntil: "networkidle2" });
   await p.waitForFunction(() => window.ulMap);
-  // Test-only base map: the real road network from our road graph (tiles can't load offline).
+  // offline base map drawn from our road graph since tiles can't load in the test
   await p.evaluate((roads) => { if (!window.L) return; const cv = L.canvas(); for (const r of roads) L.polyline(r, { color: "#c8ced6", weight: 2, interactive: false, renderer: cv }).addTo(ulMap); }, roads);
   return p;
 }

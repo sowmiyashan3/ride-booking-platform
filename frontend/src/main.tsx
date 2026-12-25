@@ -4,8 +4,7 @@ import "./styles.css";
 import Rider from "./pages/Rider";
 import Driver from "./pages/Driver";
 
-// Hash routes (#/rider, #/driver), so the C++ server only has to serve one static
-// index.html and no URL needs a server-side fallback.
+// hash routes so the server only serves one index.html
 function useHashRoute() {
   const [route, setRoute] = useState(location.hash.slice(1) || "/");
   useEffect(() => {

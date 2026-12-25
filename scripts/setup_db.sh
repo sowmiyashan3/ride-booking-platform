@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Creates the uberlite database + user on a local PostgreSQL and applies migrations.
-#   ./scripts/setup_db.sh          # create (idempotent)
-#   ./scripts/setup_db.sh --reset  # also wipe all trips/quotes (fresh benchmark)
+# creates the uberlite DB and user and runs the migrations (--reset wipes trips and quotes)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

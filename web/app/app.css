@@ -1,5 +1,4 @@
-/* Shared look for the rider and driver apps: the map is the interface, and one
-   floating panel carries the steps. Street map: CARTO Voyager (OpenStreetMap data). */
+/* shared look for the rider and driver apps, map tiles from CARTO (OpenStreetMap data) */
 @import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap");
 
 :root {

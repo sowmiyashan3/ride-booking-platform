@@ -60,8 +60,7 @@ TEST(WaitingIndex, EraseIsAClaim) {
     EXPECT_EQ(w.size(), 0u);
 }
 
-// Many freed drivers race to claim the same waiting trips: each trip must be
-// claimed by exactly one thread.
+// many freed drivers race for the same trips, each trip is claimed exactly once
 TEST(WaitingIndex, ConcurrentClaimsExactlyOnce) {
     WaitingIndex w;
     constexpr int kTrips = 2000, kThreads = 8;

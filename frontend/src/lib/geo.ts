@@ -1,5 +1,4 @@
-// Road routes, distances, moving along a route, and number formatting.
-// Pure functions (no React, no Leaflet), so they are unit-tested in geo.test.ts.
+// routes, distances, driving along a route and formatting, pure functions tested in geo.test.ts
 import type { Auth } from "./auth";
 
 export type LatLng = [number, number];
@@ -22,8 +21,7 @@ export function distance(a: LatLng, b: LatLng): number {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-/** GET /v1/route: the fastest route as a line that follows every bend of the streets.
- *  Without a road graph on the server, falls back to a dashed straight line. */
+/** road route from /v1/route, or a dashed straight line if there is no road graph */
 export async function fetchRoute(auth: Auth, from: LatLng, to: LatLng): Promise<Route> {
   try {
     const r = await auth.api<{ points: LatLng[]; seconds: number; meters: number }>(
@@ -72,8 +70,7 @@ export class PathMover {
   }
 }
 
-/** A driver's GPS ping, exactly as the phones send it:
- *  u64 seq | f64 lat | f64 lng | i64 timestamp_ms, 32 bytes, little-endian. */
+/** 32-byte GPS ping: u64 seq, f64 lat, f64 lng, i64 ts_ms, little-endian */
 export function encodePing(seq: number, at: LatLng, tsMs: number): ArrayBuffer {
   const b = new ArrayBuffer(32);
   const v = new DataView(b);

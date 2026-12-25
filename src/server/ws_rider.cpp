@@ -1,5 +1,4 @@
-// Rider WebSocket: ws://host:8080/ws/rider?token=<rider JWT>  (auth disabled: ?rider_id=7)
-// Server pushes trip_update (state changes) and driver_loc (live car position).
+// rider websocket: pushes trip_update and driver_loc
 #include <drogon/WebSocketController.h>
 
 #include "core/observability/metrics.h"

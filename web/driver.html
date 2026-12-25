@@ -20,8 +20,7 @@
 <script type="module">
 import { session, signIn, signOut, onTokenChange, api, wsUrl, makeMap, icons, route, RouteLine, PathMover, fmt, $, randomId, esc } from "/app/common.js";
 
-// This page IS the driver's phone: it streams GPS pings over the driver WebSocket
-// (32-byte binary frames, like the simulator) and "drives" along real road routes.
+// this page acts as the driver's phone: 32-byte GPS pings over the driver websocket
 const { map } = await makeMap();
 window.ulMap = map;  // handle for automated browser tests
 window.ulState = () => ({ mode, online, done: mover?.done, i: mover?.i, n: mover?.p.length, mps: mover?.mps });
@@ -83,7 +82,7 @@ function bind() {
   }));
 }
 
-// ---- placing and moving the car ---------------------------------------------------------
+// placing and moving the car
 map.on("click", async (e) => {
   const p = [e.latlng.lat, e.latlng.lng];
   if (mode === "place") {
@@ -96,9 +95,7 @@ map.on("click", async (e) => {
   }
 });
 
-// Drive along the real road route. Speed = the route's own average speed (so the
-// trip takes as long as it would really take), times the 1x/4x/10x speed-up. Capped well
-// under the server's 70 m/s GPS-spoof limit (10x speed is capped at 55 m/s).
+// drive the road route at its real speed times the speed-up, capped at 55 m/s (server rejects > 70 m/s)
 async function driveTo(target, show = true) {
   const r = await route([me.lat, me.lng], target);
   const mps = Math.min(r.meters / Math.max(1, r.seconds), 20);
@@ -136,7 +133,7 @@ function remaining(m) {
   return d;
 }
 
-// ---- the driver WebSocket ---------------------------------------------------------------
+// the driver WebSocket
 function goOnline() {
   online = true; seq = 0; note = "";
   ws = new WebSocket(wsUrl("/ws/driver"));

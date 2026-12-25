@@ -1,5 +1,4 @@
-// The server's shared state: one App object, created at startup, that every
-// handler, WebSocket controller and background thread talks to.
+// shared server state that every handler and thread uses
 #pragma once
 
 #include <drogon/WebSocketConnection.h>
@@ -46,12 +45,7 @@ struct ServerConfig {
     double max_pickup_m = 5000;     // max driver->pickup distance, used by BOTH matching directions
     int max_ring_k = 15;            // res-9 rings: ~2.6 km radius
     int candidates_per_round = 16;
-    // "greedy": match each trip the moment it arrives (event-driven, lowest latency).
-    // "auto":   EXPERIMENTAL (rarely triggers, see DESIGN §7.9): each H3 zone picks greedy or batch every batch_window_ms, by how many
-    //           trips wait per free driver (batch where drivers are scarce).
-    // "batch":  collect trips for batch_window_ms, then solve one optimal assignment
-    //           (Hungarian) that minimises TOTAL pickup distance. Trades ~window/2 of
-    //           extra wait for shorter pickups when drivers are scarce.
+    // matching_mode: greedy (match right away), batch (Hungarian every window) or auto (per zone, experimental)
     std::string matching_mode = "greedy";
     int batch_window_ms = 2000;
     int batch_candidates = 16;         // nearest free drivers considered per trip
@@ -60,16 +54,14 @@ struct ServerConfig {
     bool auto_mode() const { return matching_mode == "auto"; }  // per-zone greedy/batch (core/matching/zone_modes.h)
     int auto_min_waiting = 3;
     double auto_enter_ratio = 0.2, auto_exit_ratio = 0.05;  // measured: busy zones' pressure p50 0.10, p90 0.51
-    // Road network (built by tools/build_road_graph). With pickup_cost "eta", drivers
-    // are ranked by driving time on it instead of straight-line distance.
+    // road graph from tools/build_road_graph, with pickup_cost eta drivers are ranked by drive time
     std::string road_graph;           // path to roads.bin; empty = no road network
     double map_center_lat = 32.7800, map_center_lng = -96.8000;  // web apps' start view without a road graph
     std::string pickup_cost = "eta";  // "eta" (needs road_graph) or "distance"
     double max_pickup_s = 900;        // never offer a pickup longer than 15 min of driving
     int quote_ttl_s = 120;
     std::size_t idempotency_cache = 100000;
-    // Authentication (JWT, HS256). The secret can be overridden with the
-    // UL_JWT_SECRET environment variable so it never has to sit in a config file.
+    // JWT settings, the secret can come from UL_JWT_SECRET instead of the config file
     bool auth_enabled = true;
     std::string jwt_secret = "change-me-dev-secret-0123456789abcdef";
     int64_t token_ttl_s = 900;              // access tokens are short-lived: 15 minutes
@@ -90,7 +82,7 @@ public:
     bool erase(int64_t key, const drogon::WebSocketConnectionPtr& c);
     drogon::WebSocketConnectionPtr get(int64_t key) const;
     std::size_t size() const;
-    // Calls fn(key, conn) for every connection (stripe by stripe; fn must not call back into this map).
+    // calls fn for every connection, stripe by stripe (fn must not touch this map)
     template <typename Fn>
     void for_each(Fn&& fn) const {
         for (auto& s : stripes_) {

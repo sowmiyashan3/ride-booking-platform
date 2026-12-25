@@ -1,9 +1,6 @@
 namespace UberLite.Core;
 
-/// <summary>
-/// Drives a car along a route: call Advance with the elapsed time and get the new position.
-/// Same job as PathMover in frontend/src/lib/geo.ts.
-/// </summary>
+// drives a car along a route, call Advance with elapsed seconds
 public sealed class PathMover
 {
     private readonly IReadOnlyList<LatLng> _points;
@@ -35,7 +32,7 @@ public sealed class PathMover
         }
     }
 
-    /// <summary>Moves the car forward by speed × seconds, across as many route points as needed.</summary>
+    // moves forward speed x seconds, across as many route points as needed
     public LatLng Advance(double seconds)
     {
         if (Done || seconds <= 0) return Position;

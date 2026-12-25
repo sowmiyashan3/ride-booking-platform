@@ -1,8 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
-/** Keeps a ref pointing at the latest value. WebSocket handlers and timers are set up
- *  once, but must see the current state; reading it through this ref avoids stale
- *  closures without tearing the socket down on every render. */
+/** ref that always holds the latest value, so socket handlers don't see stale state */
 export function useLatest<T>(value: T) {
   const ref = useRef(value);
   useLayoutEffect(() => {

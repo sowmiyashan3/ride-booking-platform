@@ -1,25 +1,4 @@
-// Token lifecycle: dev login, refresh-token rotation, logout, admin revocation,
-// and the revocation list shared between servers through Redis.
-//
-// Two kinds of token:
-//   access token   a JWT, short-lived (token_ttl_s, 15 min). Checked on every request
-//                  with no database or network call: signature + expiry + the
-//                  in-memory revocation list.
-//   refresh token  an opaque random string, long-lived (30 days), stored in Postgres
-//                  ONLY as its SHA-256 hash (a database leak gives an attacker
-//                  nothing usable). Trading it in returns a new access token AND a new
-//                  refresh token; the old one is used up ("rotation").
-//
-// Rotation makes theft visible: if a refresh token that was already used comes back,
-// two parties hold it (the real client and a thief), and we can't tell which is which.
-// So the whole session family is revoked and the user must log in again
-// ("reuse detection", as in the OAuth 2.0 security best practices).
-//
-// Shared revocation list in Redis:
-//   ul:revoked_jti         ZSET   member = jti, score = token exp (prunable after that)
-//   ul:revoked_sub         HASH   "role:id" -> unix s; tokens issued before it are void
-//   ul:revocation_version  INCR'd after every change; servers poll it every second and
-//                          reload the list only when it moved.
+// dev login, refresh token rotation (reuse revokes the session), logout, revoke, and the shared list in Redis
 #include <drogon/HttpAppFramework.h>
 #include <drogon/nosql/RedisClient.h>
 #include <trantor/utils/Logger.h>
@@ -55,10 +34,8 @@ nosql::RedisClientPtr redis_or_null() {
 
 int64_t now_s() { return wall_ms() / 1000; }
 
-// ---- shared revocation list -------------------------------------------------
-
-// Writes the change, THEN bumps the version (in the callback, so the order holds
-// even though the Redis client spreads commands over several connections).
+// shared revocation list
+// write the change first, then bump the version in the callback so the order holds
 void publish(const std::string& cmd_kind, const std::string& a, int64_t b) {
     auto redis = redis_or_null();
     if (!redis) return;
@@ -175,8 +152,7 @@ void sync_tick() {
         "GET ul:revocation_version");
 }
 
-// ---- refresh tokens ------------------------------------------------------------
-
+// refresh tokens
 // Creates a refresh token for a new session (family) or continues one.
 Task<std::string> insert_refresh(auth::Role role, int64_t id, const std::string& family) {
     std::string tok = auth::random_token(32);
@@ -218,8 +194,7 @@ void start_revocation_sync() {
 void register_auth_routes() {
     auto& app = drogon::app();
 
-    // Stand-in for a real login service: hands out tokens to anyone. Only for local
-    // development and demos; disable with "dev_tokens_enabled": false.
+    // fake login for local dev, hands tokens to anyone (turn off with dev_tokens_enabled: false)
     app.registerHandler(
         "/v1/auth/dev-token",
         [](HttpRequestPtr req) -> Task<HttpResponsePtr> {

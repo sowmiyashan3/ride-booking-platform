@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# One-command benchmark: fresh database, start server, run the load simulator,
-# save every number into results/<timestamp>/.
-#
-#   ./scripts/run_benchmark.sh                       # 5000 drivers, 40 trips/s, 60 s
-#   DRIVERS=10000 RATE=80 ./scripts/run_benchmark.sh
-#   PERF=1 ./scripts/run_benchmark.sh                # also record a CPU profile (perf)
+# one-command benchmark: fresh DB, server, simulator, results in results/<time>/ (PERF=1 adds a CPU profile)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 source scripts/lib.sh

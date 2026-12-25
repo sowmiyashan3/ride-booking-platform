@@ -1,10 +1,4 @@
-// Background threads (pillar 2: dedicated threads for non-request work).
-//
-//  surge thread: every surge_interval_ms, count idle drivers per res-7 zone and
-//                publish a new surge snapshot.
-//  flush thread: every redis_flush_interval_ms, write the latest position of every
-//                driver that moved to Redis, in one pipelined batch ("group commit").
-//                Positions in Redis let a restarted server warm up instantly.
+// background threads: surge every few seconds, and a batched flush of moved drivers to Redis
 #include <drogon/HttpAppFramework.h>
 #include <drogon/nosql/RedisClient.h>
 #include <trantor/utils/Logger.h>

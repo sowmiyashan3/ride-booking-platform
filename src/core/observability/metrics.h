@@ -1,5 +1,4 @@
-// Process-wide metrics: counters, gauges and latency histograms.
-// Exposed as Prometheus text on GET /metrics and as JSON on GET /v1/stats.
+// counters, gauges and histograms, shown on /metrics and /v1/stats
 #pragma once
 
 #include <atomic>
@@ -16,7 +15,7 @@ namespace ul {
 using Counter = std::atomic<uint64_t>;
 
 struct Metrics {
-    // --- location ingest (pillars 2, 3, 9) ---
+    // location ingest (pillars 2, 3, 9)
     Counter pings_received{0};
     Counter pings_applied{0};
     Counter pings_stale{0};           // out-of-order seq -> dropped (pillar 7)
@@ -25,7 +24,7 @@ struct Metrics {
     Counter pings_malformed{0};
     Histogram ping_ingest_us;         // WebSocket frame received -> applied to geo index
 
-    // --- trips & matching ---
+    // trips & matching
     Counter quotes_created{0};
     Counter quotes_rejected{0};       // outside service area
     Counter trips_created{0};
@@ -65,7 +64,7 @@ struct Metrics {
     Counter refresh_reuse_detected{0};     // a used refresh token came back: session family revoked
     Counter revocations{0};                // tokens or users revoked (on this node)
     Counter revocation_syncs{0};           // revocation list reloaded from Redis
-    Counter ws_closed_revoked{0};          // live WebSockets closed: token revoked or expired              // requests/connections with a missing or invalid token      // searched again after losing every candidate to other trips
+    Counter ws_closed_revoked{0};          // live websockets closed because the token was revoked or expired
     Histogram match_dispatch_us;      // trip created -> first offer sent to a driver
     Histogram time_to_match_us;       // trip created -> driver accepted & DB says MATCHED
     Histogram matched_pickup_m;       // driver -> pickup distance of MATCHED trips (meters)
@@ -81,11 +80,11 @@ struct Metrics {
     Histogram http_quote_us;
     Histogram http_trip_create_us;
 
-    // --- pricing ---
+    // pricing
     Counter surge_recomputes{0};
     Histogram surge_recompute_us;
 
-    // --- durability (pillar 4, 5) ---
+    // durability (pillar 4, 5)
     Counter trace_points{0};
     Counter trace_dropped{0};
     Counter trace_blocks_written{0};
@@ -97,11 +96,11 @@ struct Metrics {
     Counter redis_flush_rounds{0};
     Histogram redis_flush_batch;      // drivers flushed per group commit
 
-    // --- connections ---
+    // connections
     std::atomic<int64_t> ws_drivers{0};
     std::atomic<int64_t> ws_riders{0};
 
-    // --- recovery ---
+    // recovery
     std::atomic<int64_t> recovery_ms{-1};
     std::atomic<int64_t> recovered_active_trips{0};
     std::atomic<int64_t> recovered_requested_trips{0};
@@ -116,8 +115,7 @@ struct Metrics {
 
     std::string render_prometheus() const;
     std::string render_json() const;
-    // Clears latency histograms (not counters), so the next read covers only the
-    // time since the reset. Used by the soak test to get per-minute percentiles.
+    // clears histograms (not counters), used by the soak test for per-minute numbers
     void reset_histograms();
 };
 

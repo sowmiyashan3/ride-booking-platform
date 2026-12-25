@@ -1,9 +1,4 @@
-// Lock-free latency histogram (HDR-style log-linear buckets).
-//
-// Pillar 8 (observability): every hot path records its latency here. record()
-// is a single relaxed atomic increment, so it is safe to call from any thread at
-// millions of ops/sec. Buckets: each power of two is split into 16 linear
-// sub-buckets, so any reported percentile is within ~6% of the true value.
+// lock-free latency histogram, record() is one relaxed atomic add
 #pragma once
 
 #include <algorithm>
@@ -37,7 +32,7 @@ public:
         uint64_t p50 = 0, p90 = 0, p99 = 0, p999 = 0, max = 0;
     };
 
-    // Snapshot + percentiles. Concurrent record()s may be partially included; fine for metrics.
+    // snapshot and percentiles, a few concurrent records may be missed, fine for metrics
     Summary summary() const {
         std::vector<uint64_t> c(kBuckets);
         uint64_t total = 0;

@@ -13,14 +13,10 @@ using namespace ul;
 
 namespace {
 
-// Points along a line of latitude, ~111 m apart in longitude at the equator-ish lat 0.001.
+// points along a line about 111 m apart
 GeoPoint P(double x_km, double y_km) { return {y_km / 111.0, x_km / 111.0}; }
 
-// Two east-west streets 0.4 km apart with a river between them, and ONE bridge
-// at the far east end.
-//   north street:  N0 - N1 - N2 - N3 - N4 - N5      (y = 0.4 km)
-//                                          |  bridge
-//   south street:  S0 - S1 - S2 - S3 - S4 - S5      (y = 0)
+// two streets with a river between them and one bridge at the far east end
 RoadGraph river_town(double kmh = 36) {
     std::vector<GeoPoint> nodes;
     for (int i = 0; i < 6; ++i) nodes.push_back(P(i, 0.4));  // 0..5 north
@@ -118,8 +114,7 @@ TEST(RoadGraph, FarFromAnyRoadIsUnreachable) {
     EXPECT_EQ(g.time_between(P(0, 0), P(50, 50)), -1);  // 70 km from the network
 }
 
-// Real OpenStreetMap data (central Helsinki): the reverse, early-exit, multi-source
-// search must give exactly what an independent plain forward Dijkstra gives.
+// real Helsinki data: our search must match a plain forward Dijkstra exactly
 TEST(RoadGraph, RealNetworkMatchesIndependentDijkstra) {
     RoadGraph g;
     std::string path = std::string(UL_TEST_DATA_DIR) + "/roads-helsinki.bin";
@@ -134,8 +129,7 @@ TEST(RoadGraph, RealNetworkMatchesIndependentDijkstra) {
         double expect = reference_seconds(adj, s, t);  // largest SCC: always reachable
         ASSERT_TRUE(std::isfinite(expect));
         double got = g.time_between(g.node_pos(s), g.node_pos(t));
-        // Node positions are stored as float, so a query point is within centimetres
-        // of its node: allow that sliver of "access" time.
+        // positions are floats, so allow a tiny bit of access time
         EXPECT_NEAR(got, expect, 0.05) << "from node " << s << " to " << t;
     }
 }
@@ -159,8 +153,7 @@ TEST(RoadGraph, MultiSourceQueryEqualsSingleQueries) {
 
 TEST(RoadGraph, RouteFollowsTheRoadsAndAroundTheRiver) {
     RoadGraph g = river_town();
-    // From the north bank to the south bank directly opposite: the route must go
-    // east to the bridge and back (5 + 0.4 + 5 km), never straight across the water.
+    // across the river the route must go round by the bridge, never straight over the water
     auto r = g.route(P(0, 0.4), P(0, 0.0));
     ASSERT_TRUE(r.found);
     EXPECT_NEAR(r.meters, 10400, 60);

@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Adds (or replaces) a rectangular service area, e.g. for a city whose road graph you built.
-#   ./scripts/add_service_area.sh utrecht 52.047 5.016 52.141 5.162
-#   (name, min_lat, min_lng, max_lat, max_lng; tools/build_road_graph prints the bounds)
+# adds or replaces a rectangular service area: name min_lat min_lng max_lat max_lng
 set -euo pipefail
 [[ $# -eq 5 ]] || { echo "usage: $0 name min_lat min_lng max_lat max_lng" >&2; exit 2; }
 name=$1; a=$2; b=$3; c=$4; d=$5

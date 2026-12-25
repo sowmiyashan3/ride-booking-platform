@@ -1,16 +1,4 @@
-// GPS trace archiver (pillar 4: async disk I/O, pillar 5: durability).
-//
-// Every applied location ping is also appended to an archive on disk (think:
-// "replay a disputed trip's route"). Writing raw pings into Postgres would cost a
-// row + index entry each; instead one dedicated thread packs them into compressed
-// 64 KiB blocks and writes them with Linux io_uring:
-//
-//   shard threads --lock-free queue--> archiver thread --> BlockEncoder (delta+varint+LZ4)
-//        --> 4096-aligned buffer --> io_uring WRITE (O_DIRECT, bypasses page cache)
-//        --> periodic io_uring FSYNC (group commit: one fsync covers many blocks)
-//
-// The thread never blocks on a single write: up to kBuffers blocks are in flight.
-// If io_uring is unavailable (old kernel, Docker seccomp) it falls back to pwrite().
+// GPS archive: one thread packs pings into compressed blocks and writes them with io_uring
 #pragma once
 
 #include <atomic>

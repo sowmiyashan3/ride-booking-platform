@@ -1,8 +1,4 @@
-// trace_reader: verify and decode the GPS trace archive.
-//
-//   ./trace_reader ./data/traces            # verify every segment, print totals
-//   ./trace_reader ./data/traces --dump 5   # also print the first 5 points
-//   ./trace_reader ./data/traces --driver 42  # print the route of driver 42
+// verify and decode the GPS archive: ./trace_reader data/traces [--dump N] [--driver ID]
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
