@@ -1,0 +1,134 @@
+{
+  "listeners": [
+    {
+      "address": "127.0.0.1",
+      "port": 8080,
+      "https": false
+    }
+  ],
+  "app": {
+    "threads_num": 4,
+    "max_connections": 200000,
+    "max_connections_per_ip": 0,
+    "idle_connection_timeout": 120,
+    "log": {
+      "log_level": "INFO"
+    },
+    "run_as_daemon": false,
+    "handle_sig_term": true,
+    "upload_path": "data/uploads",
+    "document_root": "./web",
+    "file_types": [
+      "html",
+      "js",
+      "css",
+      "xml",
+      "xsd",
+      "txt",
+      "svg",
+      "ttf",
+      "otf",
+      "woff2",
+      "woff",
+      "eot",
+      "png",
+      "jpg",
+      "jpeg",
+      "gif",
+      "bmp",
+      "ico",
+      "icns",
+      "json",
+      "wasm",
+      "dat",
+      "pdb"
+    ],
+    "mime": {
+      "application/wasm": [
+        "wasm"
+      ],
+      "application/json": [
+        "json"
+      ]
+    }
+  },
+  "db_clients": [
+    {
+      "name": "default",
+      "rdbms": "postgresql",
+      "host": "127.0.0.1",
+      "port": 5432,
+      "dbname": "uberlite",
+      "user": "uberlite",
+      "passwd": "uberlite",
+      "is_fast": false,
+      "connection_number": 8,
+      "timeout": 5.0
+    }
+  ],
+  "redis_clients": [
+    {
+      "name": "default",
+      "host": "127.0.0.1",
+      "port": 6379,
+      "passwd": "",
+      "is_fast": false,
+      "number_of_connections": 2,
+      "timeout": 3.0
+    }
+  ],
+  "custom_config": {
+    "uberlite": {
+      "max_drivers": 200000,
+      "geo_shards": 4,
+      "geo_queue_capacity": 65536,
+      "geo_resolution": 9,
+      "max_speed_mps": 70,
+      "surge_resolution": 7,
+      "surge_window_s": 300,
+      "surge_cap_x100": 300,
+      "surge_interval_ms": 5000,
+      "offer_timeout_ms": 15000,
+      "match_timeout_ms": 60000,
+      "max_ring_k": 15,
+      "candidates_per_round": 16,
+      "quote_ttl_s": 120,
+      "idempotency_cache": 100000,
+      "redis_flush_interval_ms": 1000,
+      "archiver_enabled": true,
+      "trace_dir": "./data/traces",
+      "trace_use_io_uring": true,
+      "trace_use_odirect": true,
+      "trace_lz4": true,
+      "trace_fsync_interval_ms": 1000,
+      "fare": {
+        "base_cents": 250,
+        "per_km_cents": 120,
+        "per_min_cents": 25,
+        "min_fare_cents": 600,
+        "booking_fee_cents": 150
+      },
+      "matcher_threads": 4,
+      "sweep_interval_ms": 1000,
+      "safety_net_ms": 10000,
+      "max_pickup_m": 5000,
+      "matching_mode": "greedy",
+      "batch_window_ms": 2000,
+      "batch_candidates": 16,
+      "batch_max_component": 400,
+      "map_demo_enabled": true,
+      "auth_enabled": true,
+      "jwt_secret": "change-me-dev-secret-0123456789abcdef",
+      "token_ttl_s": 900,
+      "refresh_token_ttl_s": 2592000,
+      "revocation_sync_ms": 1000,
+      "dev_tokens_enabled": true,
+      "auto_min_waiting": 3,
+      "auto_enter_ratio": 0.2,
+      "auto_exit_ratio": 0.05,
+      "road_graph": "",
+      "pickup_cost": "eta",
+      "max_pickup_s": 900
+    }
+  }
+}

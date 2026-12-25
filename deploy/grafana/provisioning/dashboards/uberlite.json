@@ -1,0 +1,475 @@
+{
+ "uid": "uberlite",
+ "title": "Ride-Booking Platform",
+ "refresh": "5s",
+ "time": {
+  "from": "now-15m",
+  "to": "now"
+ },
+ "schemaVersion": 39,
+ "panels": [
+  {
+   "type": "stat",
+   "title": "Double assignments (must be 0)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "ul_double_assign_violations"
+    }
+   ],
+   "options": {
+    "colorMode": "background"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Drivers connected",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "gridPos": {
+    "x": 4,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "ul_ws_drivers"
+    }
+   ]
+  },
+  {
+   "type": "stat",
+   "title": "Idle drivers",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "ul_drivers_idle"
+    }
+   ]
+  },
+  {
+   "type": "stat",
+   "title": "Drivers on trip",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "ul_drivers_on_trip"
+    }
+   ]
+  },
+  {
+   "type": "stat",
+   "title": "Trips being matched",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "ul_trips_pending_match"
+    }
+   ]
+  },
+  {
+   "type": "stat",
+   "title": "Trace compression",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "gridPos": {
+    "x": 20,
+    "y": 0,
+    "w": 4,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "ul_trace_bytes_raw / ul_trace_bytes_stored"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Location pings / s",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ops"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rate(ul_pings_applied[1m])",
+     "legendFormat": "applied"
+    },
+    {
+     "refId": "B",
+     "expr": "rate(ul_pings_backpressure[1m])",
+     "legendFormat": "dropped (backpressure)"
+    },
+    {
+     "refId": "C",
+     "expr": "rate(ul_pings_stale[1m])",
+     "legendFormat": "stale"
+    },
+    {
+     "refId": "D",
+     "expr": "rate(ul_pings_spoof_rejected[1m])",
+     "legendFormat": "spoof"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Ping ingest latency (frame -> geo index)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "\u00b5s"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "ul_ping_ingest_us{quantile=\"0.5\"}",
+     "legendFormat": "p50"
+    },
+    {
+     "refId": "B",
+     "expr": "ul_ping_ingest_us{quantile=\"0.99\"}",
+     "legendFormat": "p99"
+    },
+    {
+     "refId": "C",
+     "expr": "ul_ping_ingest_us{quantile=\"0.999\"}",
+     "legendFormat": "p99.9"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Trips / s",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 12,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ops"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rate(ul_trips_created[1m])",
+     "legendFormat": "created"
+    },
+    {
+     "refId": "B",
+     "expr": "rate(ul_trips_matched[1m])",
+     "legendFormat": "matched"
+    },
+    {
+     "refId": "C",
+     "expr": "rate(ul_trips_completed[1m])",
+     "legendFormat": "completed"
+    },
+    {
+     "refId": "D",
+     "expr": "rate(ul_trips_expired[1m])",
+     "legendFormat": "expired"
+    },
+    {
+     "refId": "E",
+     "expr": "rate(ul_trips_cancelled[1m])",
+     "legendFormat": "cancelled"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Matching latency",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 12,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "ul_match_dispatch_us{quantile=\"0.5\"}/1000",
+     "legendFormat": "created->offer p50"
+    },
+    {
+     "refId": "B",
+     "expr": "ul_match_dispatch_us{quantile=\"0.99\"}/1000",
+     "legendFormat": "created->offer p99"
+    },
+    {
+     "refId": "C",
+     "expr": "ul_time_to_match_us{quantile=\"0.99\"}/1000",
+     "legendFormat": "created->MATCHED p99 (incl. driver reaction)"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Postgres transition latency",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 20,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "ul_db_transition_us{quantile=\"0.5\"}/1000",
+     "legendFormat": "p50"
+    },
+    {
+     "refId": "B",
+     "expr": "ul_db_transition_us{quantile=\"0.99\"}/1000",
+     "legendFormat": "p99"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Queues (backpressure)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 20,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "ul_geo_queue_depth",
+     "legendFormat": "geo shard queues"
+    },
+    {
+     "refId": "B",
+     "expr": "ul_trace_queue_depth",
+     "legendFormat": "trace archiver queue"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Trace archive (io_uring)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 28,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "ul_trace_block_write_us{quantile=\"0.99\"}",
+     "legendFormat": "block write p99 \u00b5s"
+    },
+    {
+     "refId": "B",
+     "expr": "rate(ul_trace_fsyncs[1m])",
+     "legendFormat": "fsync/s"
+    }
+   ]
+  },
+  {
+   "type": "timeseries",
+   "title": "Contention",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prom"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 28,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ops"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rate(ul_reservation_conflicts[1m])",
+     "legendFormat": "driver CAS lost"
+    },
+    {
+     "refId": "B",
+     "expr": "rate(ul_state_conflicts[1m])",
+     "legendFormat": "DB optimistic conflicts"
+    }
+   ]
+  }
+ ]
+}

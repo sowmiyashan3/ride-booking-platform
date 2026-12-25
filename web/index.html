@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ride-Booking Platform</title>
+<link rel="stylesheet" href="/app/app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%222%22 y=%222%22 width=%2212%22 height=%2212%22 rx=%224%22 fill=%22%2317202b%22/%3E%3C/svg%3E">
+<style>
+  body { overflow: auto; background: #fff; }
+  main { max-width: 640px; margin: 0 auto; padding: 56px 24px; }
+  h1 { font-size: 40px; font-weight: 800; letter-spacing: -.03em; margin: 0 0 8px; }
+  .lede { font-size: 17px; color: var(--muted); line-height: 1.5; margin: 0 0 32px; }
+  a.app { display: block; text-decoration: none; color: var(--ink); padding: 18px 0; border-top: 1px solid var(--line); }
+  a.app:last-of-type { border-bottom: 1px solid var(--line); }
+  a.app b { display: block; font-size: 19px; margin-bottom: 4px; }
+  a.app span { color: var(--muted); font-size: 15px; line-height: 1.45; }
+  a.app:hover b { color: var(--route); }
+  .tip { font-size: 14px; color: var(--muted); line-height: 1.5; margin-top: 28px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ride-Booking Platform</h1>
+  <p class="lede">A real-time ride-booking backend in C++. Open the rider and the driver app in two
+    windows side by side, and book a ride from one to the other.</p>
+  <a class="app" href="/rider.html"><b>Rider app</b><span>Pick a pickup and destination on the map, see the price, request a ride, and watch your car come to you along the roads.</span></a>
+  <a class="app" href="/driver.html"><b>Driver app</b><span>Put your car on the map, go online, accept a request, and drive the route to the pickup and the destination.</span></a>
+  <a class="app" href="/react/#/rider"><b>Rider and driver apps in React</b><span>The same two apps rebuilt in React + TypeScript (source in <code>frontend/</code>). Also at <code>/app</code>.</span></a>
+  <a class="app" href="/map.html"><b>Live operations map</b><span>Every driver, waiting rider and surge zone in the city, updated every second.</span></a>
+  <p class="tip">Want more traffic? Run the simulator alongside: <code>./build/uberlite_sim --drivers 300 --riders 300 --trip-rate 1 --duration 600 --roads data/roads.bin</code> (with <code>--roads</code>, simulated cars drive along the streets)</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ride-Booking Platform · Drive</title>
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/app/app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%222%22 y=%222%22 width=%2212%22 height=%2212%22 rx=%224%22 fill=%22%2317202b%22/%3E%3C/svg%3E">
+<script src="/vendor/leaflet/leaflet.js"></script>
+</head>
+<body>
+<div id="map" aria-label="Map"></div>
+<section class="panel" aria-live="polite">
+  <h1>Ride-Booking Platform · Driver</h1>
+  <p class="who" id="who"></p>
+  <div id="view"></div>
+</section>
+
+<script type="module">
+import { session, signIn, signOut, onTokenChange, api, wsUrl, makeMap, icons, route, RouteLine, PathMover, fmt, $, randomId, esc } from "/app/common.js";
+
+// This page IS the driver's phone: it streams GPS pings over the driver WebSocket
+// (32-byte binary frames, like the simulator) and "drives" along real road routes.
+const { map } = await makeMap();
+window.ulMap = map;  // handle for automated browser tests
+window.ulState = () => ({ mode, online, done: mover?.done, i: mover?.i, n: mover?.p.length, mps: mover?.mps });
+const line = new RouteLine(map);
+let me = null, carM = null, ws = null, seq = 0, online = false, mode = "signin";
+let mover = null, offer = null, offerTimer = null, trip = null, speedUp = 1, earned = 0, done = 0, note = "";
+let pickupM = null, dropM = null;
+const view = $("#view");
+
+function render(extra = "") {
+  $("#who").innerHTML = session.token ? `Driver #${session.id} · ${online ? "online" : "offline"} · <a href="#" id="out">Sign out</a>` : "Drive on a real street map";
+  $("#out")?.addEventListener("click", (e) => { e.preventDefault(); goOffline(); signOut(); mode = "signin"; render(); });
+  const speed = `<div class="seg" role="group" aria-label="Driving speed">${[1, 4, 10].map((x) =>
+      `<button aria-pressed="${speedUp === x}" data-speed="${x}">${x}× speed</button>`).join("")}</div>`;
+  const screens = {
+    signin: `<p class="step-title">Sign in</p><p class="hint">Development sign-in: pick any driver ID.</p>
+      <label for="did">Driver ID</label><input id="did" type="number" min="1" max="100000" value="${randomId()}">
+      <button id="go">Sign in as driver</button>`,
+    place: `<p class="step-title">Where's your car?</p><p class="hint">Tap the map to place your car on a street.</p>`,
+    ready: `<p class="step-title">Ready to drive</p><p class="hint">Go online to receive ride requests. While you wait, tap the map to drive somewhere.</p>
+      <button id="online">Go online</button>`,
+    idle: `<p class="status">Online</p><p class="step-title">Waiting for a ride request</p>
+      <p class="hint">Tap the map to reposition. Your car drives there along the roads.</p>${speed}
+      <div class="facts"><div>Rides today<b>${done}</b></div><div>Earned<b>${fmt.money(earned)}</b></div></div>
+      <button class="secondary" id="offline">Go offline</button>`,
+    offer: offer ? `<div class="offer"><p class="status" style="color:var(--ink)">New ride request</p>
+      <div class="big">${fmt.money(offer.fare_cents)}</div>
+      <div class="facts"><div>To pickup<b>${offer.pickup_eta_s != null ? fmt.min(offer.pickup_eta_s) + " min" : fmt.km(offer.distance_to_pickup_m)}</b></div>
+        <div>Pickup is<b>${fmt.km(offer.distance_to_pickup_m)}</b></div></div>
+      <div class="timer"><i id="bar" style="width:100%"></i></div></div>
+      <div class="row"><button class="secondary" id="decline">Decline</button><button id="accept">Accept</button></div>` : "",
+    topickup: `<p class="status">Ride #${trip?.id}</p><p class="step-title">Drive to the pickup</p>
+      <div class="big" id="eta">–<small>min</small></div>${speed}
+      <button id="arrived" ${mover?.done ? "" : "disabled"}>I've arrived</button>`,
+    waiting: `<p class="status">Ride #${trip?.id}</p><p class="step-title">At the pickup</p><p class="hint">Start the trip when your rider is in the car.</p>
+      <button id="start">Start trip</button>`,
+    ontrip: `<p class="status">Ride #${trip?.id}</p><p class="step-title">Drive to the destination</p>
+      <div class="big" id="eta">–<small>min</small></div>${speed}
+      <button id="end" ${mover?.done ? "" : "disabled"}>End trip</button>`,
+  };
+  view.innerHTML = (screens[mode] ?? "") + (note ? `<p class="msg">${esc(note)}</p>` : "") + extra;
+  bind();
+}
+
+function bind() {
+  $("#go")?.addEventListener("click", async () => {
+    try { await signIn("driver", $("#did").value); mode = "place"; render(); }
+    catch (e) { render(`<p class="msg error">${esc(e.message)}</p>`); }
+  });
+  $("#online")?.addEventListener("click", goOnline);
+  $("#offline")?.addEventListener("click", () => { goOffline(); mode = "ready"; render(); });
+  $("#accept")?.addEventListener("click", () => answer("accept"));
+  $("#decline")?.addEventListener("click", () => answer("decline"));
+  $("#arrived")?.addEventListener("click", () => send({ type: "arrived", trip_id: trip.id }));
+  $("#start")?.addEventListener("click", () => send({ type: "start", trip_id: trip.id }));
+  $("#end")?.addEventListener("click", () => send({ type: "end", trip_id: trip.id }));
+  document.querySelectorAll("[data-speed]").forEach((b) => b.addEventListener("click", () => {
+    speedUp = Number(b.dataset.speed); if (mover) mover.mps = Math.min(55, mover.baseMps * speedUp); render();
+  }));
+}
+
+// ---- placing and moving the car ---------------------------------------------------------
+map.on("click", async (e) => {
+  const p = [e.latlng.lat, e.latlng.lng];
+  if (mode === "place") {
+    const r = await route(p, p);  // snaps to the nearest street corner (when the server has roads)
+    me = L.latLng(r.points[0]);
+    carM = L.marker(me, { icon: icons.car(true), keyboard: false, zIndexOffset: 500 }).addTo(map);
+    mode = "ready"; render();
+  } else if ((mode === "idle" || mode === "ready") && me) {
+    driveTo(p, false);
+  }
+});
+
+// Drive along the real road route. Speed = the route's own average speed (so the
+// trip takes as long as it would really take), times the 1x/4x/10x speed-up. Capped well
+// under the server's 70 m/s GPS-spoof limit (10x speed is capped at 55 m/s).
+async function driveTo(target, show = true) {
+  const r = await route([me.lat, me.lng], target);
+  const mps = Math.min(r.meters / Math.max(1, r.seconds), 20);
+  mover = new PathMover([[me.lat, me.lng], ...r.points, target], Math.min(55, mps * speedUp));
+  mover.baseMps = mps;
+  mover.total = r.seconds;
+  if (show) line.show(r); else line.clear();
+  return r;
+}
+
+// One tick per second: move, send a GPS ping (if online), update the ETA.
+setInterval(() => {
+  if (!me) return;
+  if (mover && !mover.done) {
+    me = mover.step(1);
+    carM.setLatLng(me);
+    if (mover.done) { line.clear(); if (mode === "topickup" || mode === "ontrip") render(); }
+  }
+  if (online && ws?.readyState === 1) {
+    const b = new ArrayBuffer(32), v = new DataView(b);  // u64 seq | f64 lat | f64 lng | i64 ts_ms, little-endian
+    v.setBigUint64(0, BigInt(++seq), true); v.setFloat64(8, me.lat, true); v.setFloat64(16, me.lng, true);
+    v.setBigInt64(24, BigInt(Date.now()), true);
+    ws.send(b);
+  }
+  const eta = $("#eta");
+  if (eta && mover) {
+    const left = mover.done ? 0 : remaining(mover) / mover.mps;
+    eta.firstChild.nodeValue = mover.done ? "0" : fmt.min(left);
+  }
+}, 1000);
+
+function remaining(m) {
+  let d = m.pos.distanceTo(m.p[Math.min(m.i, m.p.length - 1)]);
+  for (let k = m.i; k + 1 < m.p.length; k++) d += m.p[k].distanceTo(m.p[k + 1]);
+  return d;
+}
+
+// ---- the driver WebSocket ---------------------------------------------------------------
+function goOnline() {
+  online = true; seq = 0; note = "";
+  ws = new WebSocket(wsUrl("/ws/driver"));
+  ws.binaryType = "arraybuffer";
+  ws.onmessage = (ev) => handle(JSON.parse(ev.data));
+  ws.onclose = (ev) => {
+    if (!online) return;
+    note = ev.reason === "handoff" ? "" : "Connection lost. Reconnecting…";
+    setTimeout(() => { if (online) goOnline(); }, 1500);
+    render();
+  };
+  if (mode === "ready") mode = "idle";
+  render();
+}
+function goOffline() { online = false; ws?.close(); ws = null; }
+onTokenChange(() => { if (online) { ws.onclose = null; ws.close(); goOnline(); } });
+const send = (m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
+
+function answer(type) {
+  clearInterval(offerTimer);
+  send({ type, trip_id: offer.trip_id });
+  if (type === "decline") { offer = null; mode = "idle"; render(); }
+}
+
+async function handle(m) {
+  if (m.type === "welcome") {
+    note = m.trip_id ? `You have ride #${m.trip_id} in progress (${m.trip_state}).` : "";
+    render();
+  } else if (m.type === "handoff") {
+    note = "This area is served by another server; reconnecting there.";
+  } else if (m.type === "offer") {
+    offer = m; mode = "offer"; render();
+    let left = 15;
+    offerTimer = setInterval(() => { left--; const bar = $("#bar"); if (bar) bar.style.width = (left / 15) * 100 + "%"; if (left <= 0) clearInterval(offerTimer); }, 1000);
+  } else if (m.type === "offer_expired" || m.type === "offer_cancelled") {
+    clearInterval(offerTimer); offer = null; mode = "idle";
+    note = m.type === "offer_expired" ? "The request timed out." : "The rider cancelled.";
+    render();
+  } else if (m.type === "trip_assigned") {
+    clearInterval(offerTimer);
+    trip = { id: m.trip_id, pickup: [m.pickup.lat, m.pickup.lng], dropoff: [m.dropoff.lat, m.dropoff.lng], fare: offer?.fare_cents ?? 0 };
+    offer = null; note = ""; mover = null;
+    pickupM = L.marker(trip.pickup, { icon: icons.pickup(), keyboard: false }).addTo(map);
+    dropM = L.marker(trip.dropoff, { icon: icons.dest(), keyboard: false }).addTo(map);
+    mode = "topickup"; render();
+    const r = await driveTo(trip.pickup);
+    map.fitBounds(line.bounds(), { paddingTopLeft: [400, 40], paddingBottomRight: [40, 40] });
+  } else if (m.type === "ack" && trip && m.trip_id === trip.id) {
+    if (m.state === "DRIVER_ARRIVED") { mode = "waiting"; render(); }
+    else if (m.state === "IN_PROGRESS") { mode = "ontrip"; mover = null; render(); await driveTo(trip.dropoff); render(); }
+  } else if ((m.type === "trip_completed" || m.type === "trip_cancelled") && trip && m.trip_id === trip.id) {
+    if (m.type === "trip_completed") { earned += trip.fare; done++; note = `Ride complete: ${fmt.money(trip.fare)} earned.`; }
+    else note = "The rider cancelled the ride.";
+    pickupM?.remove(); dropM?.remove(); line.clear(); trip = null; mover = null; mode = "idle"; render();
+  } else if (m.type === "error") {
+    note = `Server: ${m.error}`; render();
+  }
+}
+
+if (session.token && session.role === "driver") mode = "place";
+render();
+</script>
+</body>
+</html>

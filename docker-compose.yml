@@ -1,0 +1,71 @@
+# Infrastructure for Uber-lite.
+#
+#   docker compose up -d                          # Postgres+PostGIS and Redis only (run the server natively)
+#   docker compose --profile monitoring up -d     # + Prometheus (:9090) and Grafana (:3000, admin/admin)
+#   docker compose --profile app up -d --build    # + the server itself in a container
+#
+# Memory limits keep everything comfortable on an 8 GB laptop.
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: uberlite
+      POSTGRES_PASSWORD: uberlite
+      POSTGRES_DB: uberlite
+    ports: ["5432:5432"]
+    volumes:
+      - ./migrations:/docker-entrypoint-initdb.d:ro   # runs 001_schema.sql, 002_seed.sql on first start
+      - pgdata:/var/lib/postgresql/data
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=100",
+              "-c", "synchronous_commit=on", "-c", "wal_compression=on"]
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U uberlite -d uberlite"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "200mb"]
+    ports: ["6379:6379"]
+    mem_limit: 256m
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    profiles: ["monitoring"]
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    extra_hosts: ["host.docker.internal:host-gateway"]   # scrape a server running natively
+    ports: ["9090:9090"]
+    mem_limit: 512m
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    profiles: ["monitoring"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports: ["3000:3000"]
+    mem_limit: 256m
+
+  app:
+    build: .
+    profiles: ["app"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    ports: ["8080:8080"]
+    volumes:
+      - traces:/app/data/traces
+    ulimits:
+      nofile: { soft: 1048576, hard: 1048576 }
+    # Docker's default seccomp profile blocks io_uring syscalls. Without this the
+    # trace archiver still works, but falls back to pwrite() (see /health).
+    security_opt: ["seccomp:unconfined"]
+    mem_limit: 1g
+
+volumes:
+  pgdata:
+  traces:

@@ -1,0 +1,53 @@
+name: ci
+on: [push, pull_request]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env: { POSTGRES_USER: uberlite, POSTGRES_PASSWORD: uberlite, POSTGRES_DB: uberlite }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U uberlite" --health-interval 2s --health-retries 30
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config postgresql-client \
+            libdrogon-dev libjsoncpp-dev uuid-dev zlib1g-dev libssl-dev libbrotli-dev libc-ares-dev \
+            libpq-dev libhiredis-dev libsqlite3-dev libmariadb-dev libmariadb-dev-compat libyaml-cpp-dev libboost-dev \
+            libh3-dev liburing-dev liblz4-dev libgtest-dev
+
+      - name: Build (release)
+        run: cmake --preset release && cmake --build --preset release -j
+
+      - name: Unit tests
+        run: ctest --preset release
+
+      - name: Unit tests under ThreadSanitizer
+        run: cmake --preset tsan && cmake --build --preset tsan -j --target ul_tests && ./build-tsan/ul_tests
+
+      - name: Unit tests under AddressSanitizer + UBSan
+        run: cmake --preset asan && cmake --build --preset asan -j --target ul_tests && ASAN_OPTIONS=detect_leaks=0 ./build-asan/ul_tests
+
+      - name: Migrate database
+        env: { PGPASSWORD: uberlite }
+        run: for f in migrations/*.sql; do psql -h localhost -U uberlite -d uberlite -v ON_ERROR_STOP=1 -q -f "$f"; done
+
+      - name: End-to-end smoke test (fails if any trip is double-booked)
+        env: { PGPASSWORD: uberlite }
+        run: |
+          ./build/uberlite_server config/config.json > server.log 2>&1 &
+          for i in $(seq 1 50); do curl -sf localhost:8080/health | grep -q '"ready":true' && break; sleep 0.2; done
+          ./build/uberlite_sim --drivers 500 --riders 300 --trip-rate 10 --duration 20 --drain 20 --threads 2 --report report.json | tee sim.txt
+          python3 -c "import json,sys; r=json.load(open('report.json')); v=r['server']['counters']['double_assign_violations']+r['client']['double_offer_violations']; b=r['client']['idempotency_bad']; print('violations', v, 'idempotency_bad', b); sys.exit(1 if v or b or r['client']['trips_matched']==0 else 0)"
+          psql -h localhost -U uberlite -d uberlite -f scripts/check_invariants.sql | tee invariants.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: smoke-test, path: "server.log\nsim.txt\nreport.json\ninvariants.txt" }

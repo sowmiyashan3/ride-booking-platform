@@ -1,0 +1,80 @@
+:root {
+  --ink: #111827;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --brand: #111827;
+  --ok: #15803d;
+  --bad: #b91c1c;
+  --accent: #1f6feb;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+#app { height: 100%; }
+
+.boot { display: grid; place-items: center; height: 100%; color: var(--muted); }
+
+/* Home */
+.home { max-width: 520px; margin: 10vh auto; padding: 0 20px; }
+.home h1 { font-size: 28px; margin-bottom: 4px; }
+.home p { color: var(--muted); line-height: 1.5; }
+.home .choices { display: grid; gap: 12px; margin-top: 24px; }
+.home a.choice { display: block; padding: 18px 20px; border: 1px solid var(--line); border-radius: 12px; text-decoration: none; color: inherit; }
+.home a.choice:hover { border-color: var(--ink); }
+.home a.choice strong { display: block; font-size: 18px; }
+.home a.choice span { color: var(--muted); font-size: 14px; }
+
+/* App screen: full-screen map + floating panel */
+.screen { position: relative; height: 100%; }
+.map { position: absolute; inset: 0; }
+.panel {
+  position: absolute; z-index: 1000; top: 16px; left: 16px; width: 340px; max-width: calc(100% - 32px);
+  background: #fff; border-radius: 14px; box-shadow: 0 8px 30px rgba(0, 0, 0, .18); padding: 16px 18px;
+}
+.panel h2 { margin: 0 0 2px; font-size: 18px; }
+.panel .who { color: var(--muted); font-size: 13px; margin-bottom: 12px; display: flex; justify-content: space-between; gap: 8px; }
+.panel .who a { color: var(--muted); }
+.panel .hint { color: var(--muted); font-size: 14px; margin: 8px 0; }
+.panel .status { font-size: 16px; font-weight: 600; margin: 8px 0; }
+.panel .error { color: var(--bad); font-size: 14px; margin: 8px 0; }
+.panel .note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+.panel .row { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.panel .fare { font-size: 28px; font-weight: 700; }
+.panel .meta { color: var(--muted); font-size: 14px; }
+.panel label { font-size: 14px; color: var(--muted); }
+.panel input { flex: 1; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 15px; }
+
+button {
+  border: 0; border-radius: 9px; padding: 10px 14px; font-size: 15px; font-weight: 600; cursor: pointer;
+  background: var(--brand); color: #fff;
+}
+button.secondary { background: #f3f4f6; color: var(--ink); }
+button.danger { background: #fee2e2; color: var(--bad); }
+button.ok { background: var(--ok); }
+button:disabled { opacity: .45; cursor: default; }
+button.wide { width: 100%; }
+
+.offer { border: 2px solid var(--ok); border-radius: 12px; padding: 12px; margin: 10px 0; }
+.offer .timer { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 8px; }
+.offer .timer div { height: 100%; background: var(--ok); transition: width 1s linear; }
+
+.speed { display: flex; gap: 4px; }
+.speed button { padding: 6px 9px; font-size: 13px; background: #f3f4f6; color: var(--ink); }
+.speed button.on { background: var(--ink); color: #fff; }
+
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--muted); }
+.dot.on { background: var(--ok); }
+
+.ul-car span { font-size: 22px; line-height: 28px; display: block; text-align: center; filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
+
+#blazor-error-ui {
+  background: #fef3c7; bottom: 0; box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2); display: none;
+  left: 0; padding: 0.6rem 1.25rem 0.7rem; position: fixed; width: 100%; z-index: 2000;
+}
+#blazor-error-ui .dismiss { cursor: pointer; position: absolute; right: 0.75rem; top: 0.5rem; }
+
+@media (max-width: 600px) {
+  .panel { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; }
+}

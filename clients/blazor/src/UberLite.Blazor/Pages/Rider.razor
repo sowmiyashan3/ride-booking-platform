@@ -1,0 +1,383 @@
+@implements IAsyncDisposable
+@inject AuthService Auth
+@inject UberLiteApi Api
+@inject BrowserStorage Storage
+@inject IJSRuntime JS
+
+<PageTitle>Rider · Ride-Booking Platform</PageTitle>
+
+<div class="screen">
+    <div id="rider-map" class="map"></div>
+
+    <div class="panel" id="rider-panel">
+        <h2>Rider</h2>
+        @if (!Auth.SignedIn)
+        {
+            <SignIn Role="rider" OnSignedIn="AfterSignInAsync" />
+        }
+        else
+        {
+            <div class="who">
+                <span><span class="dot @(_socket?.IsOpen == true ? "on" : "")"></span>Rider @Auth.Id</span>
+                <a href="" @onclick="SignOutAsync" @onclick:preventDefault>Sign out</a>
+            </div>
+
+            @if (_trip is null)
+            {
+                @if (_pickup is null)
+                {
+                    <p class="hint" id="rider-hint">Tap the map to set your pickup.</p>
+                }
+                else if (_dropoff is null)
+                {
+                    <p class="hint" id="rider-hint">Now tap your destination.</p>
+                }
+                else if (_quote is not null && _route is not null)
+                {
+                    <div class="fare" id="rider-fare">@Format.Money(_quote.FareCents)</div>
+                    <div class="meta">
+                        @Format.Distance(_route.Meters) · about @Format.Duration(_route.Seconds)
+                        @if (_quote.SurgeMultiplier is > 1.0)
+                        {
+                            <span> · @(_quote.SurgeMultiplier.Value.ToString("0.0#", System.Globalization.CultureInfo.InvariantCulture))× surge</span>
+                        }
+                    </div>
+                    @if (_route.StraightLine)
+                    {
+                        <p class="note">No road graph on the server, so the route is a straight line.</p>
+                    }
+                    <div class="row">
+                        <button id="rider-request" class="wide" disabled="@_busy" @onclick="RequestAsync">Request ride</button>
+                    </div>
+                }
+                else if (_busy)
+                {
+                    <p class="hint">Getting a price…</p>
+                }
+                @if (_pickup is not null)
+                {
+                    <div class="row"><button class="secondary wide" @onclick="ResetAsync">Start over</button></div>
+                }
+            }
+            else
+            {
+                <div class="status" id="rider-status" data-state="@_trip.State">@TripState.Describe(_trip.State)</div>
+                @if (_trip.State == TripState.Matched && _car is { } car && _pickup is { } p)
+                {
+                    <div class="meta">Car is about @Format.Duration(Geo.DistanceMeters(car, p) / Geo.DefaultCitySpeedMps) away</div>
+                }
+                @if (_quote is not null)
+                {
+                    <div class="meta">Fare @Format.Money(_trip.FareCents ?? _quote.FareCents) · trip #@_trip.Id</div>
+                }
+                @if (TripState.RiderCanCancel(_trip.State))
+                {
+                    <div class="row"><button id="rider-cancel" class="danger wide" disabled="@_busy" @onclick="CancelAsync">Cancel ride</button></div>
+                }
+                @if (TripState.IsFinal(_trip.State))
+                {
+                    <div class="row"><button id="rider-again" class="wide" @onclick="ResetAsync">Book another ride</button></div>
+                }
+            }
+
+            @if (_error is not null)
+            {
+                <p class="error" id="rider-error">@_error</p>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private const string TripKey = "ul.blazor.rider.trip";
+
+    private LeafletMap? _map;
+    private SocketConnection? _socket;
+    private CancellationTokenSource? _pollCts;
+
+    private LatLng? _pickup, _dropoff, _car;
+    private Route? _route;
+    private Quote? _quote;
+    private string? _idempotencyKey; // one per quote: retrying the same booking returns the same trip
+    private TripInfo? _trip;
+    private bool _busy;
+    private string? _error;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        var config = await Api.GetAppConfigAsync();
+        _map = new LeafletMap(JS, "rider-map") { Clicked = OnMapClickAsync };
+        await _map.CreateAsync(config.Center, config.Zoom);
+        Auth.Changed += OnAuthChanged;
+        if (await Auth.RestoreAsync("rider")) await AfterSignInAsync();
+        StateHasChanged();
+    }
+
+    private async Task AfterSignInAsync()
+    {
+        _socket ??= CreateSocket();
+        _socket.Start();
+
+        // Resume a trip from before a reload.
+        if (await Storage.GetAsync(TripKey) is { } saved && long.TryParse(saved, out var id))
+        {
+            var r = await Api.GetTripAsync(id);
+            if (r.Value is { } t && TripState.IsActive(t.State))
+            {
+                _trip = t;
+                _pickup = t.Pickup;
+                _dropoff = t.Dropoff;
+                await DrawPlanAsync();
+                StartPolling();
+            }
+            else await Storage.RemoveAsync(TripKey);
+        }
+        StateHasChanged();
+    }
+
+    private SocketConnection CreateSocket()
+    {
+        var s = new SocketConnection(() => Auth.WebSocketUri("ws/rider"));
+        s.Opened += () => InvokeAsync(StateHasChanged);
+        s.Closed += _ => InvokeAsync(StateHasChanged);
+        s.TextReceived += text => InvokeAsync(() => OnSocketMessageAsync(text));
+        return s;
+    }
+
+    // ---- map ----------------------------------------------------------------
+
+    private async Task OnMapClickAsync(LatLng at)
+    {
+        if (!Auth.SignedIn || _trip is not null || _busy) return;
+        _error = null;
+        if (_pickup is null || _dropoff is not null)
+        {
+            _pickup = at;
+            _dropoff = null;
+            _quote = null;
+            _route = null;
+            await _map!.RemoveMarkerAsync("dropoff");
+            await _map.RemoveRouteAsync("route");
+            await _map.SetMarkerAsync("pickup", at, "pickup");
+        }
+        else
+        {
+            _dropoff = at;
+            await _map!.SetMarkerAsync("dropoff", at, "dropoff");
+            await GetPriceAsync();
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task GetPriceAsync()
+    {
+        if (_pickup is not { } p || _dropoff is not { } d) return;
+        _busy = true;
+        StateHasChanged();
+        try
+        {
+            var routeTask = Api.GetRouteAsync(p, d);
+            var quote = await Api.QuoteAsync(p, d);
+            _route = await routeTask;
+            if (!quote.Ok)
+            {
+                _error = quote.Error;
+                _quote = null;
+                if (quote.Status == 401) await Auth.SignOutAsync();
+                return;
+            }
+            _quote = quote.Value;
+            _idempotencyKey = Guid.NewGuid().ToString("N");
+            await DrawPlanAsync();
+        }
+        catch (HttpRequestException) { _error = "Can't reach the server."; }
+        finally { _busy = false; }
+    }
+
+    private async Task DrawPlanAsync()
+    {
+        if (_map is null) return;
+        if (_pickup is { } p) await _map.SetMarkerAsync("pickup", p, "pickup");
+        if (_dropoff is { } d) await _map.SetMarkerAsync("dropoff", d, "dropoff");
+        if (_pickup is { } a && _dropoff is { } b)
+        {
+            _route ??= await Api.GetRouteAsync(a, b);
+            await _map.SetRouteAsync("route", _route.Points, _route.StraightLine);
+            await _map.FitAsync(a, b);
+        }
+    }
+
+    // ---- booking ------------------------------------------------------------
+
+    private async Task RequestAsync()
+    {
+        if (_quote is null || _idempotencyKey is null) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            // A network error here is retried with the SAME key, so it can never book twice.
+            UberLiteApi.Result<TripInfo>? r = null;
+            for (int attempt = 0; attempt < 3 && r is null; attempt++)
+            {
+                try { r = await Api.BookAsync(_quote.Id, _idempotencyKey); }
+                catch (HttpRequestException) when (attempt < 2) { await Task.Delay(500 * (attempt + 1)); }
+            }
+            if (r is { Ok: true, Value: { } trip })
+            {
+                _trip = trip with { Pickup = trip.Pickup ?? _pickup, Dropoff = trip.Dropoff ?? _dropoff };
+                await Storage.SetAsync(TripKey, trip.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                StartPolling();
+            }
+            else if (r is not null)
+            {
+                _error = r.Error;
+                if (r.Status == 422) await GetPriceAsync(); // the quote expired (2 min): get a fresh one
+            }
+        }
+        catch (HttpRequestException) { _error = "Can't reach the server."; }
+        finally { _busy = false; }
+    }
+
+    private async Task CancelAsync()
+    {
+        if (_trip is null) return;
+        _busy = true;
+        var r = await Api.CancelAsync(_trip.Id);
+        _busy = false;
+        if (r.Ok) await ApplyStateAsync(TripState.Cancelled);
+        else
+        {
+            _error = r.Error;
+            await SyncTripAsync();
+        }
+    }
+
+    private async Task ResetAsync()
+    {
+        StopPolling();
+        _trip = null; _quote = null; _route = null; _pickup = null; _dropoff = null; _car = null;
+        _error = null;
+        await Storage.RemoveAsync(TripKey);
+        if (_map is not null)
+        {
+            foreach (var key in new[] { "pickup", "dropoff", "route", "car" }) await _map.RemoveMarkerAsync(key);
+        }
+    }
+
+    // ---- live updates -------------------------------------------------------
+
+    private async Task OnSocketMessageAsync(string text)
+    {
+        JsonElement msg;
+        try { msg = JsonSerializer.Deserialize<JsonElement>(text); }
+        catch (JsonException) { return; }
+
+        var type = Json.Type(msg);
+        if (type == "driver_loc")
+        {
+            var at = Json.Point(msg, "") ?? Json.Point(msg, "loc") ?? Json.Point(msg, "position");
+            if (at is { } car && _trip is not null && !TripState.IsFinal(_trip.State))
+            {
+                _car = car;
+                await _map!.SetMarkerAsync("car", car, "car", glide: true);
+            }
+        }
+        else if (Json.String(msg, "state", "status") is { } state && _trip is not null)
+        {
+            var id = Json.Long(msg, "trip_id", "id");
+            if (id is null || id == _trip.Id)
+            {
+                await ApplyStateAsync(state.ToUpperInvariant());
+                // The MATCHED update says where the car is: {"driver":{"lat":..,"lng":..},"eta_s":..}
+                if (Json.Point(msg, "driver") is { } car && !TripState.IsFinal(_trip.State))
+                {
+                    _car = car;
+                    await _map!.SetMarkerAsync("car", car, "car");
+                }
+            }
+        }
+        StateHasChanged();
+    }
+
+    private async Task ApplyStateAsync(string state)
+    {
+        if (_trip is null || _trip.State == state) return;
+        // Don't let a late message move a finished trip backwards.
+        if (TripState.IsFinal(_trip.State)) return;
+        _trip = _trip with { State = state };
+        if (TripState.IsFinal(state))
+        {
+            StopPolling();
+            await Storage.RemoveAsync(TripKey);
+            if (state != TripState.Completed && _map is not null) await _map.RemoveMarkerAsync("car");
+        }
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// A safety net for missed pushes (a socket reconnecting, a cluster relay): ask every 5 s.
+    /// The simulator does the same end-of-run reconciliation with GET /v1/trips/{id}.
+    /// </summary>
+    private void StartPolling()
+    {
+        StopPolling();
+        var cts = _pollCts = new CancellationTokenSource();
+        _ = Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+            try
+            {
+                while (await timer.WaitForNextTickAsync(cts.Token))
+                    await InvokeAsync(SyncTripAsync);
+            }
+            catch (OperationCanceledException) { }
+        });
+    }
+
+    private void StopPolling()
+    {
+        _pollCts?.Cancel();
+        _pollCts = null;
+    }
+
+    private async Task SyncTripAsync()
+    {
+        if (_trip is null) return;
+        try
+        {
+            var r = await Api.GetTripAsync(_trip.Id);
+            if (r.Value?.State is { } s) await ApplyStateAsync(s);
+        }
+        catch (HttpRequestException) { }
+    }
+
+    // ---- session ------------------------------------------------------------
+
+    private void OnAuthChanged()
+    {
+        // New token after a refresh: reconnect so the socket carries it. Signed out: stop.
+        _ = InvokeAsync(async () =>
+        {
+            if (!Auth.SignedIn) { if (_socket is not null) await _socket.StopAsync(); }
+            else if (_socket is { Running: true }) await _socket.ReconnectAsync();
+            StateHasChanged();
+        });
+    }
+
+    private async Task SignOutAsync()
+    {
+        await ResetAsync();
+        if (_socket is not null) await _socket.StopAsync();
+        await Auth.SignOutAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Auth.Changed -= OnAuthChanged;
+        StopPolling();
+        if (_socket is not null) await _socket.DisposeAsync();
+        if (_map is not null) await _map.DisposeAsync();
+    }
+}

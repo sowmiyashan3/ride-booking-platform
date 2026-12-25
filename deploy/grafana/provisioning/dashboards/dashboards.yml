@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: uberlite
+    folder: Ride-Booking Platform
+    type: file
+    options:
+      path: /etc/grafana/provisioning/dashboards

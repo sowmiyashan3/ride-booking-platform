@@ -1,0 +1,185 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2280" height="1950" viewBox="0 0 2280 1950" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+<defs><marker id="ah" viewBox="0 0 12 12" refX="10.5" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="#2B2939"/></marker></defs>
+<rect width="2280" height="1950" fill="#FDF7F1"/>
+<text x="52.0" y="88.0" font-size="50" font-weight="700" fill="#1F1D2E" text-anchor="start">Distributed Real-Time Ride-Booking Platform</text>
+<text x="52.0" y="132.0" font-size="24" font-weight="400" fill="#5E5A70" text-anchor="start">Real-time ride booking in C++20: live state in memory, PostgreSQL as the source of truth</text>
+<rect x="52" y="465" width="340" height="100" rx="16" fill="#F0EEF2" stroke="#A8A3B4" stroke-width="2.5"/>
+<text x="222.0" y="511.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Driver apps</text>
+<text x="222.0" y="541.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">web · React · C# · simulator</text>
+<rect x="52" y="640" width="340" height="100" rx="16" fill="#F0EEF2" stroke="#A8A3B4" stroke-width="2.5"/>
+<text x="222.0" y="686.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Live operations map</text>
+<text x="222.0" y="716.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">every driver and surge zone</text>
+<rect x="52" y="845" width="340" height="245" rx="16" fill="#F0EEF2" stroke="#A8A3B4" stroke-width="2.5"/>
+<text x="222.0" y="963.5" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Rider apps</text>
+<text x="222.0" y="993.5" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">web · React · C#</text>
+<rect x="52" y="1160" width="340" height="110" rx="16" fill="#FDE3EA" stroke="#DB7F9C" stroke-width="2.5" stroke-dasharray="9 7"/>
+<text x="222.0" y="1211.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">nginx · optional</text>
+<text x="222.0" y="1241.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">TLS 1.3 · https and wss</text>
+<text x="52.0" y="1340.0" font-size="23" font-weight="600" fill="#5E5A70" text-anchor="start">Key</text>
+<path d="M 52 1385 L 116 1385" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="134.0" y="1392.0" font-size="20" font-weight="400" fill="#5E5A70" text-anchor="start">data flow</text>
+<path d="M 242 1385 L 306 1385" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="8 7" marker-end="url(#ah)"/>
+<text x="324.0" y="1392.0" font-size="20" font-weight="400" fill="#5E5A70" text-anchor="start">optional</text>
+<g transform="translate(80,0)">
+<rect x="445" y="168" width="1160" height="1232" rx="22" fill="#FFFFFF" stroke="#8F85DF" stroke-width="3"/>
+<text x="471.0" y="204.0" font-size="23" font-weight="600" fill="#6E62C8" text-anchor="start">uberlite_server · one C++20 process, one thread per job</text>
+<rect x="470" y="220" width="1110" height="180" rx="22" fill="#FDE6EC" stroke="#DE8FA6" stroke-width="2.5"/>
+<text x="496.0" y="256.0" font-size="23" font-weight="600" fill="#C04A6E" text-anchor="start">Several nodes · optional</text>
+<rect x="495" y="275" width="500" height="100" rx="16" fill="#FDE3EA" stroke="#DB7F9C" stroke-width="2.5" stroke-dasharray="9 7"/>
+<text x="745.0" y="321.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Shard map</text>
+<text x="745.0" y="351.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">rendezvous hashing on H3 cells</text>
+<rect x="1040" y="275" width="515" height="100" rx="16" fill="#FDE3EA" stroke="#DB7F9C" stroke-width="2.5" stroke-dasharray="9 7"/>
+<text x="1297.5" y="321.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Node relay</text>
+<text x="1297.5" y="351.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">307 redirects · driver handoff</text>
+<rect x="492" y="420" width="318" height="700" rx="22" fill="#FDE8DD" stroke="#EBA77E" stroke-width="2.5"/>
+<text x="518.0" y="456.0" font-size="23" font-weight="600" fill="#B0602A" text-anchor="start">Network · Drogon ×4</text>
+<rect x="510" y="465" width="282" height="100" rx="16" fill="#FFEFE6" stroke="#E59A6A" stroke-width="2.5"/>
+<text x="651.0" y="511.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Driver WebSocket</text>
+<text x="651.0" y="541.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">32-byte GPS pings</text>
+<rect x="510" y="650" width="282" height="110" rx="16" fill="#FFEFE6" stroke="#E59A6A" stroke-width="2.5"/>
+<text x="651.0" y="701.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Auth on every call</text>
+<text x="651.0" y="731.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">JWT · revocation list</text>
+<rect x="510" y="845" width="282" height="100" rx="16" fill="#FFEFE6" stroke="#E59A6A" stroke-width="2.5"/>
+<text x="651.0" y="891.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">HTTP API</text>
+<text x="651.0" y="921.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">quote · book · route</text>
+<rect x="510" y="990" width="282" height="100" rx="16" fill="#FFEFE6" stroke="#E59A6A" stroke-width="2.5"/>
+<text x="651.0" y="1036.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Rider WebSocket</text>
+<text x="651.0" y="1066.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">live trip pushes</text>
+<rect x="855" y="420" width="725" height="330" rx="22" fill="#E3F4EA" stroke="#6CBB8A" stroke-width="2.5"/>
+<text x="881.0" y="456.0" font-size="23" font-weight="600" fill="#2C8452" text-anchor="start">Live location · in memory</text>
+<rect x="880" y="465" width="300" height="100" rx="16" fill="#E6F6EC" stroke="#5DB37E" stroke-width="2.5"/>
+<text x="1030.0" y="511.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Shard queues</text>
+<text x="1030.0" y="541.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">lock-free, bounded</text>
+<rect x="1235" y="465" width="320" height="100" rx="16" fill="#E6F6EC" stroke="#5DB37E" stroke-width="2.5"/>
+<text x="1395.0" y="511.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Geo shard threads ×4</text>
+<text x="1395.0" y="541.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">one writer per driver</text>
+<rect x="880" y="620" width="300" height="100" rx="16" fill="#E6F6EC" stroke="#5DB37E" stroke-width="2.5"/>
+<text x="1030.0" y="666.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Geo index</text>
+<text x="1030.0" y="696.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">H3 hexagons, ring search</text>
+<rect x="1235" y="620" width="320" height="100" rx="16" fill="#E6F6EC" stroke="#5DB37E" stroke-width="2.5"/>
+<text x="1395.0" y="666.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Driver registry</text>
+<text x="1395.0" y="696.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">CAS state · seqlock position</text>
+<rect x="855" y="790" width="725" height="330" rx="22" fill="#EEEAFD" stroke="#9A90E6" stroke-width="2.5"/>
+<text x="881.0" y="826.0" font-size="23" font-weight="600" fill="#6E62C8" text-anchor="start">Matching</text>
+<rect x="880" y="845" width="310" height="100" rx="16" fill="#EEEBFD" stroke="#8F85DF" stroke-width="2.5"/>
+<text x="1035.0" y="891.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Dispatcher</text>
+<text x="1035.0" y="921.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">4 threads, event-driven</text>
+<rect x="1250" y="845" width="305" height="100" rx="16" fill="#EEEBFD" stroke="#8F85DF" stroke-width="2.5"/>
+<text x="1402.5" y="891.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Waiting index</text>
+<text x="1402.5" y="921.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">oldest trip first, per zone</text>
+<rect x="975" y="990" width="270" height="100" rx="16" fill="#EEEBFD" stroke="#8F85DF" stroke-width="2.5" stroke-dasharray="9 7"/>
+<text x="1110.0" y="1036.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Road graph</text>
+<text x="1110.0" y="1066.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">Dijkstra drive times</text>
+<rect x="1275" y="990" width="280" height="100" rx="16" fill="#EEEBFD" stroke="#8F85DF" stroke-width="2.5" stroke-dasharray="9 7"/>
+<text x="1415.0" y="1036.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Batch solver</text>
+<text x="1415.0" y="1066.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">Hungarian, every 2 s</text>
+<rect x="470" y="1160" width="1110" height="215" rx="22" fill="#FFFFFF" stroke="#A8A3B4" stroke-width="2.5"/>
+<text x="496.0" y="1196.0" font-size="23" font-weight="600" fill="#6B6680" text-anchor="start">Background threads</text>
+<rect x="492" y="1215" width="198" height="120" rx="16" fill="#FFFFFF" stroke="#A8A3B4" stroke-width="2.5"/>
+<text x="591.0" y="1271.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Recovery</text>
+<text x="591.0" y="1301.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">Postgres + Redis</text>
+<rect x="710" y="1215" width="198" height="120" rx="16" fill="#EEEBFD" stroke="#8F85DF" stroke-width="2.5"/>
+<text x="809.0" y="1271.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Surge engine</text>
+<text x="809.0" y="1301.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">EWMA, every 5 s</text>
+<rect x="928" y="1215" width="198" height="120" rx="16" fill="#EEEBFD" stroke="#8F85DF" stroke-width="2.5"/>
+<text x="1027.0" y="1271.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Revocations</text>
+<text x="1027.0" y="1301.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">sync from Redis</text>
+<rect x="1146" y="1215" width="198" height="120" rx="16" fill="#EEEBFD" stroke="#8F85DF" stroke-width="2.5"/>
+<text x="1245.0" y="1271.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Redis flush</text>
+<text x="1245.0" y="1301.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">positions, 1 s</text>
+<rect x="1364" y="1215" width="198" height="120" rx="16" fill="#EEEBFD" stroke="#8F85DF" stroke-width="2.5"/>
+<text x="1463.0" y="1271.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Trace archiver</text>
+<text x="1463.0" y="1301.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">io_uring + LZ4</text>
+<rect x="1655" y="275" width="490" height="100" rx="16" fill="#FDE3EA" stroke="#DB7F9C" stroke-width="2.5" stroke-dasharray="9 7"/>
+<text x="1900.0" y="321.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Other nodes · optional</text>
+<text x="1900.0" y="351.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">same server, other city areas</text>
+<rect x="1655" y="420" width="490" height="330" rx="22" fill="#FDE6EC" stroke="#DE8FA6" stroke-width="2.5"/>
+<text x="1681.0" y="456.0" font-size="23" font-weight="600" fill="#C04A6E" text-anchor="start">No double booking · 3 layers</text>
+<rect x="1680" y="465" width="440" height="80" rx="16" fill="#FDE3EA" stroke="#DB7F9C" stroke-width="2.5"/>
+<text x="1900.0" y="501.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">CAS reservation</text>
+<text x="1900.0" y="531.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">one matcher wins</text>
+<rect x="1680" y="560" width="440" height="80" rx="16" fill="#FDE3EA" stroke="#DB7F9C" stroke-width="2.5"/>
+<text x="1900.0" y="596.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Optimistic SQL</text>
+<text x="1900.0" y="626.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">UPDATE … WHERE state = from</text>
+<rect x="1680" y="655" width="440" height="80" rx="16" fill="#FDE3EA" stroke="#DB7F9C" stroke-width="2.5"/>
+<text x="1900.0" y="691.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Partial unique index</text>
+<text x="1900.0" y="721.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">one active trip per driver</text>
+<rect x="1655" y="790" width="490" height="585" rx="22" fill="#EEEAFD" stroke="#9A90E6" stroke-width="2.5"/>
+<text x="1681.0" y="826.0" font-size="23" font-weight="600" fill="#6E62C8" text-anchor="start">Storage</text>
+<rect x="1680" y="845" width="440" height="120" rx="16" fill="#FFF5D6" stroke="#D4B03C" stroke-width="2.5"/>
+<text x="1900.0" y="901.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">PostgreSQL + PostGIS</text>
+<text x="1900.0" y="931.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">trips, audit log, quotes, tokens</text>
+<rect x="1680" y="1000" width="440" height="120" rx="16" fill="#FFF5D6" stroke="#D4B03C" stroke-width="2.5"/>
+<text x="1900.0" y="1056.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Redis</text>
+<text x="1900.0" y="1086.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">positions · revocations · pub/sub</text>
+<rect x="1680" y="1215" width="440" height="120" rx="16" fill="#FFF5D6" stroke="#D4B03C" stroke-width="2.5"/>
+<text x="1900.0" y="1271.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">data/traces/</text>
+<text x="1900.0" y="1301.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">GPS history, CRC32C blocks</text>
+<path d="M 312 500 L 510 500" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="322.0" y="490.0" font-size="19" font-weight="600" fill="#4A4660" text-anchor="start">pings, commands</text>
+<path d="M 510 535 L 312 535" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="322.0" y="562.0" font-size="19" font-weight="600" fill="#4A4660" text-anchor="start">offers, acks</text>
+<path d="M 312 690 L 350 690 L 350 868 L 510 868" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="362.0" y="790.0" font-size="19" font-weight="600" fill="#4A4660" text-anchor="start">snapshot</text>
+<path d="M 312 915 L 510 915" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="362.0" y="905.0" font-size="19" font-weight="600" fill="#4A4660" text-anchor="start">quote, book</text>
+<path d="M 510 1040 L 312 1040" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="322.0" y="1030.0" font-size="19" font-weight="600" fill="#4A4660" text-anchor="start">trip updates</text>
+<path d="M 312 1215 L 445 1215" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="8 7" marker-end="url(#ah)"/>
+<text x="322.0" y="1205.0" font-size="19" font-weight="600" fill="#4A4660" text-anchor="start">TLS in front</text>
+<path d="M 792 515 L 880 515" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M 1180 515 L 1235 515" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M 1395 565 L 1395 620" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M 1270 565 L 1270 592 L 1030 592 L 1030 620" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M 1060 720 L 1060 845" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="1072.0" y="777.0" font-size="19" font-weight="600" fill="#4A4660" text-anchor="start">nearest idle</text>
+<path d="M 1212 845 L 1212 670 L 1235 670" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="1224.0" y="777.0" font-size="19" font-weight="600" fill="#4A4660" text-anchor="start">CAS</text>
+<path d="M 792 895 L 880 895" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="800.0" y="885.0" font-size="19" font-weight="600" fill="#4A4660" text-anchor="start">new trip</text>
+<path d="M 1190 895 L 1250 895" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M 920 945 L 920 1040 L 792 1040" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M 1110 990 L 1110 945" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="8 7" marker-end="url(#ah)"/>
+<path d="M 1415 990 L 1415 945" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="8 7" marker-end="url(#ah)"/>
+<path d="M 1580 905 L 1680 905" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="1600.0" y="893.0" font-size="19" font-weight="600" fill="#4A4660" text-anchor="start">SQL</text>
+<path d="M 1555 325 L 1655 325" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="8 7" marker-end="url(#ah)"/>
+<text x="1572.0" y="313.0" font-size="19" font-weight="600" fill="#4A4660" text-anchor="start">pub/sub</text>
+<path d="M 1245 1215 L 1245 1145 L 1760 1145 L 1760 1120" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="1262.0" y="1136.0" font-size="19" font-weight="600" fill="#4A4660" text-anchor="start">batched</text>
+<path d="M 1562 1275 L 1680 1275" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+</g>
+<rect x="52" y="1440" width="2173" height="205" rx="22" fill="#FDE6EC" stroke="#DE8FA6" stroke-width="2.5"/>
+<text x="78.0" y="1476.0" font-size="23" font-weight="600" fill="#C04A6E" text-anchor="start">Observability</text>
+<rect x="550" y="1500" width="360" height="110" rx="16" fill="#EEEBFD" stroke="#8F85DF" stroke-width="2.5"/>
+<text x="730.0" y="1551.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Lock-free histograms</text>
+<text x="730.0" y="1581.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">p50 to p999 per stage</text>
+<rect x="990" y="1500" width="360" height="110" rx="16" fill="#EEEBFD" stroke="#8F85DF" stroke-width="2.5"/>
+<text x="1170.0" y="1551.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">/metrics · /v1/stats</text>
+<text x="1170.0" y="1581.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">Prometheus text, JSON</text>
+<rect x="1430" y="1500" width="330" height="110" rx="16" fill="#FDE3EA" stroke="#DB7F9C" stroke-width="2.5" stroke-dasharray="9 7"/>
+<text x="1595.0" y="1551.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Prometheus · optional</text>
+<text x="1595.0" y="1581.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">scrapes every few s</text>
+<rect x="1840" y="1500" width="360" height="110" rx="16" fill="#FDE3EA" stroke="#DB7F9C" stroke-width="2.5" stroke-dasharray="9 7"/>
+<text x="2020.0" y="1551.0" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Grafana · optional</text>
+<text x="2020.0" y="1581.0" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">latency, queues, trips</text>
+<path d="M 730 1400 L 730 1500" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="742.0" y="1430.0" font-size="19" font-weight="600" fill="#4A4660" text-anchor="start">every stage timed</text>
+<path d="M 910 1555 L 990 1555" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M 1350 1555 L 1430 1555" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="8 7" marker-end="url(#ah)"/>
+<path d="M 1760 1555 L 1840 1555" fill="none" stroke="#2B2939" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="8 7" marker-end="url(#ah)"/>
+<rect x="52" y="1680" width="2173" height="220" rx="22" fill="#FFFFFF" stroke="#A8A3B4" stroke-width="2.5"/>
+<text x="78.0" y="1716.0" font-size="23" font-weight="600" fill="#6B6680" text-anchor="start">Testing</text>
+<rect x="105" y="1745" width="490" height="115" rx="16" fill="#F0EEF2" stroke="#A8A3B4" stroke-width="2.5"/>
+<text x="350.0" y="1798.5" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Load simulator</text>
+<text x="350.0" y="1828.5" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">thousands of drivers and riders</text>
+<rect x="645" y="1745" width="490" height="115" rx="16" fill="#F0EEF2" stroke="#A8A3B4" stroke-width="2.5"/>
+<text x="890.0" y="1798.5" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">74 unit tests</text>
+<text x="890.0" y="1828.5" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">ThreadSanitizer, AddressSanitizer</text>
+<rect x="1185" y="1745" width="490" height="115" rx="16" fill="#F0EEF2" stroke="#A8A3B4" stroke-width="2.5"/>
+<text x="1430.0" y="1798.5" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Crash test</text>
+<text x="1430.0" y="1828.5" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">kill -9, then 7 invariant checks</text>
+<rect x="1725" y="1745" width="490" height="115" rx="16" fill="#F0EEF2" stroke="#A8A3B4" stroke-width="2.5"/>
+<text x="1970.0" y="1798.5" font-size="24" font-weight="600" fill="#1F1D2E" text-anchor="middle">Browser test</text>
+<text x="1970.0" y="1828.5" font-size="19" font-weight="400" fill="#5E5A70" text-anchor="middle">a full ride in real Chrome</text>
+</svg>

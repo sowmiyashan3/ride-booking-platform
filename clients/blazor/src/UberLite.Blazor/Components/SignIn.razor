@@ -1,0 +1,48 @@
+@*
+  The development sign-in: any numeric ID, a token from POST /v1/auth/dev-token.
+  The seed data has 100k riders and drivers, so IDs 1–100000 work.
+*@
+<form @onsubmit="Submit" @onsubmit:preventDefault>
+    <p class="hint">Sign in as any @Role ID (development login).</p>
+    <div class="row">
+        <label for="signin-id">@Label ID</label>
+        <input id="signin-id" type="number" min="1" @bind="_id" />
+        <button id="signin-go" type="submit" disabled="@_busy">Sign in</button>
+    </div>
+    @if (_error is not null)
+    {
+        <p class="error">@_error</p>
+    }
+</form>
+
+@code {
+    [Parameter, EditorRequired] public string Role { get; set; } = "rider";
+    [Parameter] public EventCallback OnSignedIn { get; set; }
+    [Inject] private AuthService Auth { get; set; } = default!;
+
+    private long _id = Random.Shared.Next(1, 1000);
+    private bool _busy;
+    private string? _error;
+
+    private string Label => char.ToUpperInvariant(Role[0]) + Role[1..];
+
+    private async Task Submit()
+    {
+        if (_id < 1) { _error = "Use a positive ID."; return; }
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Auth.SignInAsync(Role, _id);
+            await OnSignedIn.InvokeAsync();
+        }
+        catch (Exception e) when (e is InvalidOperationException or HttpRequestException)
+        {
+            _error = e is HttpRequestException ? "Can't reach the server." : e.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

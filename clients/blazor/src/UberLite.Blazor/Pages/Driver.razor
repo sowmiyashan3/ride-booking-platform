@@ -1,0 +1,522 @@
+@implements IAsyncDisposable
+@inject AuthService Auth
+@inject UberLiteApi Api
+@inject IJSRuntime JS
+
+<PageTitle>Driver · Ride-Booking Platform</PageTitle>
+
+<div class="screen">
+    <div id="driver-map" class="map"></div>
+
+    <div class="panel" id="driver-panel">
+        <h2>Driver</h2>
+        @if (!Auth.SignedIn)
+        {
+            <SignIn Role="driver" OnSignedIn="AfterSignInAsync" />
+        }
+        else
+        {
+            <div class="who">
+                <span><span class="dot @(_online && _socket?.IsOpen == true ? "on" : "")"></span>Driver @Auth.Id · @(_online ? (_socket?.IsOpen == true ? "online" : "connecting…") : "offline")</span>
+                <a href="" @onclick="SignOutAsync" @onclick:preventDefault>Sign out</a>
+            </div>
+
+            @if (_offer is { } offer)
+            {
+                <div class="offer" id="driver-offer">
+                    <div class="status">New trip request</div>
+                    <div class="meta">
+                        @if (offer.FareCents is { } f) { <span>@Format.Money(f) · </span> }
+                        @if (offer.PickupEtaS is { } eta) { <span>pickup @Format.Duration(eta) away</span> }
+                        else if (_car is { } c && offer.Pickup is { } op) { <span>pickup @Format.Distance(Geo.DistanceMeters(c, op)) away</span> }
+                    </div>
+                    <div class="timer"><div style="width:@(OfferFraction(offer) * 100)%"></div></div>
+                    <div class="row">
+                        <button id="driver-accept" class="ok wide" @onclick="AcceptAsync">Accept</button>
+                        <button id="driver-decline" class="secondary" @onclick="DeclineAsync">Decline</button>
+                    </div>
+                </div>
+            }
+
+            @if (_trip is { } trip)
+            {
+                <div class="status" id="driver-status" data-state="@trip.State">@StepText(trip)</div>
+                @if (_mover is { Done: false } m)
+                {
+                    <div class="meta">@Format.Distance(m.RemainingMeters) to go</div>
+                }
+                <div class="row">
+                    @switch (trip.State)
+                    {
+                        case TripState.Matched:
+                            <button id="driver-arrived" class="wide" disabled="@(!ReachedTarget)" @onclick="() => SendStepAsync(Protocol.Commands.Arrived)">I've arrived</button>
+                            break;
+                        case TripState.DriverArrived:
+                            <button id="driver-start" class="wide" @onclick="() => SendStepAsync(Protocol.Commands.Start)">Start trip</button>
+                            break;
+                        case TripState.InProgress:
+                            <button id="driver-end" class="wide" disabled="@(!ReachedTarget)" @onclick="() => SendStepAsync(Protocol.Commands.End)">End trip</button>
+                            break;
+                    }
+                </div>
+            }
+            else if (_offer is null)
+            {
+                @if (_car is null)
+                {
+                    <p class="hint" id="driver-hint">Tap the map to place your car.</p>
+                }
+                else if (!_online)
+                {
+                    <p class="hint" id="driver-hint">Tap the map to move your car, then go online.</p>
+                }
+                else
+                {
+                    <p class="hint" id="driver-hint">Waiting for a trip. Tap the map to drive somewhere.</p>
+                }
+                <div class="row">
+                    @if (_online)
+                    {
+                        <button id="driver-offline" class="secondary wide" @onclick="GoOfflineAsync">Go offline</button>
+                    }
+                    else
+                    {
+                        <button id="driver-online" class="wide" disabled="@(_car is null)" @onclick="GoOnlineAsync">Go online</button>
+                    }
+                </div>
+            }
+
+            @if (_notice is not null)
+            {
+                <p class="hint" id="driver-notice">@_notice</p>
+            }
+            @if (_error is not null)
+            {
+                <p class="error" id="driver-error">@_error</p>
+            }
+
+            <div class="row">
+                <label>Speed</label>
+                <div class="speed">
+                    @foreach (var s in new[] { 1, 4, 10 })
+                    {
+                        <button id="speed-@s" class="@(_speedUp == s ? "on" : "")" @onclick="() => SetSpeed(s)">@(s)×</button>
+                    }
+                </div>
+            </div>
+            <p class="note">Faster speeds are capped at @((int)Geo.MaxDemoSpeedMps) m/s: the server rejects GPS pings faster than 70 m/s as spoofing.</p>
+        }
+    </div>
+</div>
+
+@code {
+    private sealed record Offer(long TripId, LatLng? Pickup, LatLng? Dropoff, long? FareCents, double? PickupEtaS,
+                                DateTimeOffset ReceivedAt, double TtlSeconds);
+
+    private LeafletMap? _map;
+    private SocketConnection? _socket;
+    private CancellationTokenSource? _loopsCts;
+
+    private bool _online;
+    private LatLng? _car;
+    private ulong _seq;                 // ping sequence; the server resets its check per connection
+    private int _speedUp = 4;
+    private PathMover? _mover;
+    private Route? _route;
+    private Offer? _offer;
+    private TripInfo? _trip;
+    private string? _notice, _error;
+
+    private bool ReachedTarget => _mover is null || _mover.Done;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        var config = await Api.GetAppConfigAsync();
+        _map = new LeafletMap(JS, "driver-map") { Clicked = OnMapClickAsync };
+        await _map.CreateAsync(config.Center, config.Zoom);
+        Auth.Changed += OnAuthChanged;
+        if (await Auth.RestoreAsync("driver")) await AfterSignInAsync();
+        StateHasChanged();
+    }
+
+    private Task AfterSignInAsync()
+    {
+        _socket ??= CreateSocket();
+        StartLoops();
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private SocketConnection CreateSocket()
+    {
+        var s = new SocketConnection(() => Auth.WebSocketUri("ws/driver"));
+        s.Opened += () => InvokeAsync(async () =>
+        {
+            _seq = 0;
+            _error = null;
+            await SendPingAsync(); // tell the server where we are right away
+            StateHasChanged();
+        });
+        s.Closed += reason => InvokeAsync(() =>
+        {
+            if (_online && reason is not ("reconnecting" or "handoff")) _notice = "Connection lost, reconnecting…";
+            StateHasChanged();
+        });
+        s.TextReceived += text => InvokeAsync(() => OnSocketMessageAsync(text));
+        return s;
+    }
+
+    // ---- online / offline, pings, driving -------------------------------------
+
+    private async Task GoOnlineAsync()
+    {
+        if (_car is null || _socket is null) return;
+        _online = true;
+        _notice = null;
+        _socket.Start();
+        await Task.CompletedTask;
+    }
+
+    private async Task GoOfflineAsync()
+    {
+        _online = false;
+        _offer = null;
+        if (_socket is not null) await _socket.StopAsync();
+    }
+
+    /// <summary>Two loops: one GPS ping per second (the protocol rate), and the car moving 4 times a second.</summary>
+    private void StartLoops()
+    {
+        if (_loopsCts is not null) return;
+        var cts = _loopsCts = new CancellationTokenSource();
+
+        _ = Task.Run(async () =>
+        {
+            using var t = new PeriodicTimer(TimeSpan.FromSeconds(1));
+            try { while (await t.WaitForNextTickAsync(cts.Token)) await InvokeAsync(OnSecondAsync); }
+            catch (OperationCanceledException) { }
+        });
+
+        _ = Task.Run(async () =>
+        {
+            using var t = new PeriodicTimer(TimeSpan.FromMilliseconds(250));
+            try { while (await t.WaitForNextTickAsync(cts.Token)) await InvokeAsync(() => DriveAsync(0.25)); }
+            catch (OperationCanceledException) { }
+        });
+    }
+
+    private async Task OnSecondAsync()
+    {
+        await SendPingAsync();
+        if (_offer is { } o && OfferFraction(o) <= 0)
+        {
+            _offer = null;
+            _notice = "The offer expired.";
+        }
+        if (_offer is not null) StateHasChanged(); // move the countdown bar
+    }
+
+    private async Task SendPingAsync()
+    {
+        if (!_online || _car is not { } car || _socket is not { IsOpen: true }) return;
+        var frame = Protocol.EncodePing(++_seq, car.Lat, car.Lng, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        await _socket.SendBinaryAsync(frame);
+    }
+
+    private async Task DriveAsync(double seconds)
+    {
+        if (_mover is not { Done: false } mover) return;
+        _car = mover.Advance(seconds);
+        await _map!.SetMarkerAsync("me", _car.Value, "me");
+        if (mover.Done) await OnArrivedAtTargetAsync();
+        StateHasChanged();
+    }
+
+    private async Task OnArrivedAtTargetAsync()
+    {
+        await _map!.RemoveRouteAsync("route");
+        if (_trip?.State == TripState.Matched) _notice = "You're at the pickup. Let the rider know.";
+        else if (_trip?.State == TripState.InProgress) _notice = "You're at the destination.";
+    }
+
+    private async Task DriveToAsync(LatLng target)
+    {
+        if (_car is not { } from) return;
+        _route = await Api.GetRouteAsync(from, target);
+        _mover = new PathMover(_route.Points, Geo.DemoSpeed(_route.AverageSpeedMps, _speedUp));
+        await _map!.SetRouteAsync("route", _route.Points, _route.StraightLine, _trip?.State == TripState.InProgress ? "#16a34a" : "#1f6feb");
+    }
+
+    private void SetSpeed(int s)
+    {
+        _speedUp = s;
+        if (_mover is not null && _route is not null) _mover.SpeedMps = Geo.DemoSpeed(_route.AverageSpeedMps, s);
+    }
+
+    private async Task OnMapClickAsync(LatLng at)
+    {
+        if (!Auth.SignedIn || _trip is not null) return;
+        _error = null;
+        if (!_online)
+        {
+            // Offline: place the car anywhere. Online, a jump would look like GPS spoofing, so we drive there.
+            _car = at;
+            _mover = null;
+            await _map!.SetMarkerAsync("me", at, "me");
+        }
+        else
+        {
+            await DriveToAsync(at);
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    // ---- protocol messages ----------------------------------------------------
+
+    private async Task OnSocketMessageAsync(string text)
+    {
+        JsonElement msg;
+        try { msg = JsonSerializer.Deserialize<JsonElement>(text); }
+        catch (JsonException) { return; }
+
+        switch (Json.Type(msg))
+        {
+            case "welcome":
+                _notice = null;
+                await ResumeAsync(msg);
+                break;
+
+            case "offer":
+                if (_trip is null && Json.Long(msg, "trip_id", "id") is { } offerTrip)
+                {
+                    _offer = new Offer(offerTrip, Json.Point(msg, "pickup"), Json.Point(msg, "dropoff"),
+                        Json.Long(msg, "fare_cents", "total_cents", "price_cents"), Json.Number(msg, "pickup_eta_s", "eta_s"),
+                        DateTimeOffset.UtcNow, (Json.Number(msg, "expires_in_ms") ?? 15000) / 1000.0);
+                    _notice = null;
+                    if (_offer.Pickup is { } p) await _map!.SetMarkerAsync("pickup", p, "pickup");
+                }
+                break;
+
+            case "trip_assigned":
+                if (TripInfo.Parse(msg) is { } assigned) await StartTripAsync(assigned);
+                break;
+
+            case "trip_completed":
+                await FinishTripAsync("Trip completed. Nice driving!");
+                break;
+
+            case "trip_cancelled":
+            case "cancelled":
+                await FinishTripAsync("The rider cancelled the trip.");
+                break;
+
+            case "offer_expired":
+            case "offer_timeout":
+            case "offer_cancelled":
+            case "offer_revoked":
+                _offer = null;
+                _notice = "The offer is no longer available.";
+                await _map!.RemoveMarkerAsync("pickup");
+                break;
+
+            case "ack":
+                // {"type":"ack","trip_id":N,"state":"IN_PROGRESS"}: the server confirms the new step.
+                if (_trip is { } t && Json.Long(msg, "trip_id") == t.Id && Json.String(msg, "state") is { } acked)
+                {
+                    acked = acked.ToUpperInvariant();
+                    if (acked == TripState.Completed) await FinishTripAsync("Trip completed. Nice driving!");
+                    else if (!TripState.IsFinal(acked)) _trip = t with { State = acked };
+                }
+                break;
+
+            case "error":
+                // {"type":"error","error":"invalid_transition"|"not_on_this_trip",...}. Usually a duplicate
+                // command after a reconnect: the state machine rejected it, so ask the server where we are.
+                await SyncTripAsync();
+                break;
+
+            case "handoff":
+                // Cluster mode: we drove into another node's area while free. Reconnect there.
+                if (Json.String(msg, "url") is { } url && Uri.TryCreate(url, UriKind.Absolute, out var node) && _socket is not null)
+                    await _socket.RedirectAsync(node);
+                break;
+
+            default:
+                if (Json.String(msg, "state") is { } state && _trip is not null &&
+                    (Json.Long(msg, "trip_id") ?? _trip.Id) == _trip.Id)
+                {
+                    state = state.ToUpperInvariant();
+                    if (state == TripState.Cancelled) await FinishTripAsync("The trip was cancelled.");
+                    else if (state == TripState.Completed) await FinishTripAsync("Trip completed. Nice driving!");
+                    else _trip = _trip with { State = state };
+                }
+                break;
+        }
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// After a reconnect (or a server restart) the welcome says which trip we're on and at which STEP.
+    /// Resume exactly there instead of guessing; guessing once left a trip stuck (DESIGN §7.4, bug 3).
+    /// </summary>
+    private async Task ResumeAsync(JsonElement welcome)
+    {
+        var tripId = Json.Long(welcome, "trip_id");
+        if (tripId is null or 0) return;
+        var step = Json.String(welcome, "trip_state")?.ToUpperInvariant(); // "state" is the driver's own state (ON_TRIP), not the trip step
+        if (_trip?.Id == tripId && _trip.State == step) return;
+
+        var r = await Api.GetTripAsync(tripId.Value);
+        var trip = r.Value ?? new TripInfo(tripId.Value, step, _trip?.Pickup, _trip?.Dropoff, Auth.Id, null);
+        await StartTripAsync(trip with { State = step ?? trip.State }, resumed: true);
+    }
+
+    private async Task StartTripAsync(TripInfo trip, bool resumed = false)
+    {
+        // The assignment may not repeat the places; take them from the offer we accepted.
+        var pickup = trip.Pickup ?? _offer?.Pickup ?? _trip?.Pickup;
+        var dropoff = trip.Dropoff ?? _offer?.Dropoff ?? _trip?.Dropoff;
+        _trip = trip with { State = trip.State ?? TripState.Matched, Pickup = pickup, Dropoff = dropoff };
+        _offer = null;
+        _notice = resumed ? "Resumed your trip after reconnecting." : null;
+
+        if (pickup is { } p) await _map!.SetMarkerAsync("pickup", p, "pickup");
+        if (dropoff is { } d) await _map!.SetMarkerAsync("dropoff", d, "dropoff");
+
+        _mover = null;
+        if (_trip.State == TripState.Matched && pickup is { } go) await DriveToAsync(go);
+        else if (_trip.State == TripState.InProgress && dropoff is { } dest) await DriveToAsync(dest);
+    }
+
+    private async Task FinishTripAsync(string notice)
+    {
+        _trip = null;
+        _offer = null;
+        _mover = null;
+        _notice = notice;
+        foreach (var key in new[] { "pickup", "dropoff", "route" }) await _map!.RemoveMarkerAsync(key);
+    }
+
+    // ---- driver actions -------------------------------------------------------
+
+    private async Task AcceptAsync()
+    {
+        if (_offer is not { } o || _socket is null) return;
+        if (!await _socket.SendTextAsync(Protocol.Command(Protocol.Commands.Accept, o.TripId)))
+        {
+            _error = "Not connected.";
+            return;
+        }
+        _notice = "Accepted. Waiting for confirmation…";
+        // Normally trip_assigned arrives within milliseconds. If it got lost, ask the server.
+        _ = Task.Delay(2000).ContinueWith(_ => InvokeAsync(async () =>
+        {
+            if (_trip is null && _offer?.TripId == o.TripId)
+            {
+                var r = await Api.GetTripAsync(o.TripId);
+                if (r.Value is { } t && t.State == TripState.Matched) await StartTripAsync(t);
+                else if (r.Value is not null) { _offer = null; _notice = "The trip was taken or cancelled."; }
+                StateHasChanged();
+            }
+        }));
+    }
+
+    private async Task DeclineAsync()
+    {
+        if (_offer is not { } o || _socket is null) return;
+        await _socket.SendTextAsync(Protocol.Command(Protocol.Commands.Decline, o.TripId));
+        _offer = null;
+        await _map!.RemoveMarkerAsync("pickup");
+    }
+
+    /// <summary>arrived / start / end. Updated on screen at once, then checked against the server.</summary>
+    private async Task SendStepAsync(string command)
+    {
+        if (_trip is not { } trip || _socket is null) return;
+        _error = null;
+        if (!await _socket.SendTextAsync(Protocol.Command(command, trip.Id)))
+        {
+            _error = "Not connected. Try again in a moment.";
+            return;
+        }
+
+        _notice = null;
+        switch (command)
+        {
+            case Protocol.Commands.Arrived:
+                _trip = trip with { State = TripState.DriverArrived };
+                break;
+            case Protocol.Commands.Start:
+                _trip = trip with { State = TripState.InProgress };
+                if (trip.Dropoff is { } d) await DriveToAsync(d);
+                break;
+            case Protocol.Commands.End:
+                // trip_completed confirms it; until then show the final step.
+                _notice = "Ending the trip…";
+                break;
+        }
+        _ = Task.Delay(1500).ContinueWith(_ => InvokeAsync(SyncTripAsync));
+    }
+
+    /// <summary>Asks the server for the trip's real state, in case a message was lost or a command rejected.</summary>
+    private async Task SyncTripAsync()
+    {
+        if (_trip is not { } trip) return;
+        try
+        {
+            var r = await Api.GetTripAsync(trip.Id);
+            if (r.Value?.State is not { } s || _trip?.Id != trip.Id) return;
+            if (s == TripState.Completed) await FinishTripAsync("Trip completed. Nice driving!");
+            else if (TripState.IsFinal(s)) await FinishTripAsync("The trip was cancelled.");
+            else if (s != _trip.State) await StartTripAsync(_trip with { State = s }, resumed: true);
+            StateHasChanged();
+        }
+        catch (HttpRequestException) { }
+    }
+
+    private static string StepText(TripInfo t) => t.State switch
+    {
+        TripState.Matched => "Drive to the pickup",
+        TripState.DriverArrived => "Waiting for the rider",
+        TripState.InProgress => "Drive to the destination",
+        _ => TripState.Describe(t.State),
+    };
+
+    private static double OfferFraction(Offer o)
+    {
+        var left = o.TtlSeconds - (DateTimeOffset.UtcNow - o.ReceivedAt).TotalSeconds;
+        return Math.Clamp(left / o.TtlSeconds, 0, 1);
+    }
+
+    // ---- session --------------------------------------------------------------
+
+    private void OnAuthChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            if (!Auth.SignedIn)
+            {
+                _online = false;
+                if (_socket is not null) await _socket.StopAsync();
+            }
+            else if (_socket is { Running: true }) await _socket.ReconnectAsync();
+            StateHasChanged();
+        });
+    }
+
+    private async Task SignOutAsync()
+    {
+        if (_trip is not null) { _error = "Finish the trip before signing out."; return; }
+        await GoOfflineAsync();
+        await Auth.SignOutAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Auth.Changed -= OnAuthChanged;
+        _loopsCts?.Cancel();
+        if (_socket is not null) await _socket.DisposeAsync();
+        if (_map is not null) await _map.DisposeAsync();
+    }
+}

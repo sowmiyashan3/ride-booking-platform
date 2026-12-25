@@ -1,0 +1,105 @@
+/* React version of the rider and driver apps (same look as web/app/app.css): the map is
+   the interface, and one floating panel carries the steps. Street map: CARTO Voyager. */
+@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap");
+
+:root {
+  --ink: #17202b;
+  --muted: #5d6877;
+  --line: #e2e6eb;
+  --panel: #ffffff;
+  --wash: #f2f4f6;
+  --route: #1f5bd8;        /* the route line and primary actions */
+  --pickup: #12865d;       /* pickup pin */
+  --car: #17202b;          /* the car */
+  --warn: #b4232c;
+  --offer: #f0a400;        /* driver app: an offer waiting for an answer */
+  --radius: 14px;
+  font-family: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: #fff; }
+body.with-map { overflow: hidden; background: var(--wash); }
+.map { position: fixed; inset: 0; }
+
+.panel {
+  position: fixed; top: 16px; left: 16px; z-index: 1000;
+  width: 360px; max-height: calc(100% - 32px); overflow: auto;
+  background: var(--panel); border-radius: var(--radius);
+  box-shadow: 0 1px 2px rgba(23, 32, 43, .08), 0 8px 28px rgba(23, 32, 43, .14);
+  padding: 20px;
+}
+.panel h1 { font-size: 15px; font-weight: 700; margin: 0 0 2px; letter-spacing: -.01em; }
+.panel .who { font-size: 13px; color: var(--muted); margin: 0 0 16px; }
+.panel .who a { color: var(--muted); }
+
+.step-title { font-size: 22px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; margin: 0 0 6px; }
+.hint { font-size: 14px; color: var(--muted); line-height: 1.45; margin: 0 0 16px; }
+
+.big { font-size: 44px; font-weight: 800; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.big small { font-size: 16px; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-left: 4px; }
+
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin: 16px 0; }
+.facts div { font-size: 13px; color: var(--muted); }
+.facts b { display: block; font-size: 17px; color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.places { margin: 0 0 16px; padding: 0; list-style: none; }
+.places li { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.places li:last-child { border-bottom: 0; }
+.places .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--pickup); flex: none; }
+.places .sq { width: 12px; height: 12px; background: var(--ink); flex: none; }
+.places .empty { color: var(--muted); }
+
+label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px; }
+input[type=number] {
+  width: 100%; font: inherit; font-size: 16px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 10px; margin: 0 0 14px;
+}
+button {
+  font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+  width: 100%; padding: 13px 16px; border-radius: 10px; border: 0;
+  background: var(--route); color: #fff; margin-top: 8px;
+}
+button.secondary { background: var(--wash); color: var(--ink); }
+button.danger { background: transparent; color: var(--warn); border: 1px solid var(--line); }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #9bb8f5; outline-offset: 2px; }
+.row { display: flex; gap: 8px; }
+.row button { flex: 1; }
+
+.msg { font-size: 14px; padding: 10px 12px; border-radius: 10px; background: var(--wash); margin: 12px 0 0; line-height: 1.4; }
+.msg.error { background: #fbecec; color: var(--warn); }
+.status { font-size: 13px; font-weight: 700; color: var(--route); margin: 0 0 6px; }
+
+.offer { border: 2px solid var(--offer); border-radius: 12px; padding: 14px; margin: 0 0 8px; }
+.timer { height: 4px; background: var(--wash); border-radius: 2px; overflow: hidden; margin: 10px 0 2px; }
+.timer i { display: block; height: 100%; background: var(--offer); transition: width 1s linear; }
+
+.seg { display: flex; background: var(--wash); border-radius: 10px; padding: 3px; margin: 4px 0 14px; }
+.seg button { margin: 0; padding: 8px; background: transparent; color: var(--muted); font-size: 13px; }
+.seg button[aria-pressed=true] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+/* home page */
+.home { max-width: 640px; margin: 0 auto; padding: 56px 24px; }
+.home h1 { font-size: 40px; font-weight: 800; letter-spacing: -.03em; margin: 0 0 8px; }
+.home .lede { font-size: 17px; color: var(--muted); line-height: 1.5; margin: 0 0 32px; }
+.home a.app { display: block; text-decoration: none; color: var(--ink); padding: 18px 0; border-top: 1px solid var(--line); }
+.home a.app:last-of-type { border-bottom: 1px solid var(--line); }
+.home a.app b { display: block; font-size: 19px; margin-bottom: 4px; }
+.home a.app span { color: var(--muted); font-size: 15px; line-height: 1.45; }
+.home a.app:hover b { color: var(--route); }
+
+/* map markers */
+.pin { width: 18px; height: 18px; border-radius: 50%; background: var(--pickup); border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.pin.dest { border-radius: 3px; background: var(--ink); }
+.carm { width: 22px; height: 22px; border-radius: 7px; background: var(--car); border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.carm.me { background: var(--route); }
+.leaflet-container { font-family: inherit; }
+
+@media (max-width: 640px) {  /* phone: the panel becomes a bottom sheet */
+  .panel { top: auto; bottom: 0; left: 0; width: 100%; max-height: 55%; border-radius: var(--radius) var(--radius) 0 0; padding: 18px; }
+  .big { font-size: 38px; }
+}
+@media (prefers-reduced-motion: reduce) { .timer i { transition: none; } }

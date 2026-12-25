@@ -1,0 +1,46 @@
+﻿@implements IDisposable
+@inject NavigationManager Nav
+
+@*
+  Hash routes (#/rider, #/driver), like the React build: the C++ server serves one index.html
+  from web/blazor/ and needs no fallback rule for deep links. Blazor's built-in Router matches
+  paths, not fragments, so this tiny switch replaces it.
+*@
+@switch (_route)
+{
+    case "rider":
+        <Rider />
+        break;
+    case "driver":
+        <Driver />
+        break;
+    default:
+        <Home />
+        break;
+}
+
+@code {
+    private string _route = "";
+
+    protected override void OnInitialized()
+    {
+        _route = RouteOf(Nav.Uri);
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        var next = RouteOf(e.Location);
+        if (next == _route) return;
+        _route = next;
+        StateHasChanged();
+    }
+
+    private static string RouteOf(string uri)
+    {
+        var hash = uri.IndexOf('#');
+        return hash < 0 ? "" : uri[(hash + 1)..].Trim('/').ToLowerInvariant();
+    }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+}

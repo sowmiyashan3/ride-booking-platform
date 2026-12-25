@@ -1,0 +1,12 @@
+build*/
+data/
+results/
+sim_report.json
+perf.data*
+/*.svg
+.vscode/
+.idea/
+compile_commands.json
+uploads/
+certs/
+web/blazor/

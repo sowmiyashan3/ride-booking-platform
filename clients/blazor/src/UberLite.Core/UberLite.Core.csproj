@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Pure C# logic shared by the Blazor app and the unit tests:
+       the binary GPS frame, geometry, driving along a route, tolerant JSON reading.
+       No web framework here, the same idea as src/core/ on the C++ side. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+</Project>

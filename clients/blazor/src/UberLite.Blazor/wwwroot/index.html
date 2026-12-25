@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ride-Booking Platform (Blazor)</title>
+    <!-- The base is the folder this page was served from (/blazor/ on the C++ server, / under dotnet run),
+         so the same build works in both places without editing. -->
+    <script>document.write('<base href="' + location.pathname.replace(/[^/]*$/, '') + '" />');</script>
+    <link rel="stylesheet" href="lib/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="icon" type="image/png" href="icon-192.png" />
+</head>
+
+<body>
+    <div id="app">
+        <div class="boot">Loading the C# app…</div>
+    </div>
+
+    <div id="blazor-error-ui">
+        Something went wrong.
+        <a href="" class="reload">Reload</a>
+        <a class="dismiss">✕</a>
+    </div>
+    <script src="lib/leaflet/leaflet.js"></script>
+    <script src="js/ulmap.js"></script>
+    <script src="_framework/blazor.webassembly.js"></script>
+</body>
+
+</html>
