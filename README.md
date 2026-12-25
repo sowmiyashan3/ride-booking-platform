@@ -12,7 +12,6 @@ once, and to come back after a crash without losing or double-booking a single t
 
 - **Stack:** C++20 (coroutines), Drogon (HTTP and WebSockets), PostgreSQL + PostGIS, Redis, Uber's H3 hexagon grid, Linux io_uring, LZ4
 - **Size:** about 10,000 lines of C++ (server, core library, load simulator, tools) with 74 unit tests
-- **Read [DESIGN.md](DESIGN.md)** for every design choice explained, file by file, with likely interview questions
 - **Verified:** unit tests pass under ThreadSanitizer and AddressSanitizer; a `kill -9` crash test checks 7 database invariants
 - **Runs on several servers** (each owns part of the city), behind **TLS**, with **revocable tokens**, and matches by **road travel time** on real OpenStreetMap data
 - **Rider and driver apps** on a real street map, three times over: plain JavaScript, React + TypeScript, and C# (Blazor WebAssembly). Book a ride in one window, drive it in the other; cars and routes follow the actual roads
